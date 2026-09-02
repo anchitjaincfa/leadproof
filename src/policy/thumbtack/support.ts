@@ -24,7 +24,7 @@ import type {
   CoverageInterval,
   EvaluationInput,
   EvidenceFact,
-  GroundEvaluation,
+  GroundEvaluationDraft,
   Instant,
   PredicateEvaluation,
   PredicateEvidence,
@@ -33,10 +33,10 @@ import type {
 import type { ThumbtackGroundSpec, ThumbtackPolicyVersion, ThumbtackPredicateSpec } from './policy';
 
 /**
- * A ground as produced by this agent. `result` is deliberately absent: only
- * `rollupGroundResult` (Agent 1) may set it.
+ * A ground as produced by this agent — the contract's own draft type. `result` is deliberately
+ * absent: only `rollupGroundResult` (Agent 1) may set it.
  */
-export type GroundDraft = Omit<GroundEvaluation, 'result'>;
+export type GroundDraft = GroundEvaluationDraft;
 
 /** Convenience for callers that have already rolled a draft up. */
 export type GroundDraftWithResult = GroundDraft & { readonly result: GroundResult };
