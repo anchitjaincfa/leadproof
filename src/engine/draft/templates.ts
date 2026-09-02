@@ -179,7 +179,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   ANGI_WRONG_LOCATION: {
     ground_code: 'ANGI_WRONG_LOCATION',
-    reason_label: 'outside the service area',
+    reason_label: 'project outside the service area',
     sentences: [
       IDENTIFICATION,
       {
@@ -218,7 +218,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   ANGI_SERVICE_MISMATCH: {
     ground_code: 'ANGI_SERVICE_MISMATCH',
-    reason_label: 'a service the account does not offer',
+    reason_label: 'service the account does not offer',
     sentences: [
       IDENTIFICATION,
       {
@@ -261,7 +261,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   ANGI_DUPLICATE: {
     ground_code: 'ANGI_DUPLICATE',
-    reason_label: 'a duplicate lead',
+    reason_label: 'duplicate lead',
     sentences: [
       IDENTIFICATION,
       {
@@ -288,7 +288,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   ANGI_PAUSED_LEADS: {
     ground_code: 'ANGI_PAUSED_LEADS',
-    reason_label: 'a lead delivered while the account was paused',
+    reason_label: 'lead delivered while the account was paused',
     sentences: [
       IDENTIFICATION,
       {
@@ -329,7 +329,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_JOB_CHANGED: {
     ground_code: 'TT_JOB_CHANGED',
-    reason_label: 'a job that changed significantly after purchase',
+    reason_label: 'job changed significantly after purchase',
     sentences: [
       IDENTIFICATION,
       {
@@ -377,7 +377,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_FIRST_CONTACT_NO_THANKS: {
     ground_code: 'TT_FIRST_CONTACT_NO_THANKS',
-    reason_label: 'a decline on first contact from an Opportunities lead',
+    reason_label: 'decline on first contact from an Opportunities lead',
     sentences: [
       IDENTIFICATION,
       {
@@ -412,7 +412,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_CALENDAR_UNAVAILABLE: {
     ground_code: 'TT_CALENDAR_UNAVAILABLE',
-    reason_label: 'a requested date the account was unavailable for',
+    reason_label: 'requested date the account was unavailable for',
     sentences: [
       IDENTIFICATION,
       {
@@ -453,7 +453,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_INVALID_PHONE: {
     ground_code: 'TT_INVALID_PHONE',
-    reason_label: 'an invalid customer phone number',
+    reason_label: 'invalid customer phone number',
     sentences: [
       IDENTIFICATION,
       PHONE_KNOWN,
@@ -491,7 +491,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_DUPLICATE: {
     ground_code: 'TT_DUPLICATE',
-    reason_label: 'a duplicate lead',
+    reason_label: 'duplicate lead',
     sentences: [
       IDENTIFICATION,
       {
@@ -518,7 +518,7 @@ export const GROUND_TEMPLATES: Partial<Record<GroundCode, GroundTemplate>> = {
 
   TT_TOS_VIOLATION: {
     ground_code: 'TT_TOS_VIOLATION',
-    reason_label: 'a Terms of Service violation',
+    reason_label: 'Terms of Service violation',
     sentences: [
       IDENTIFICATION,
       {
