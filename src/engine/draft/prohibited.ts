@@ -120,7 +120,8 @@ export const ENTITLEMENT_LEXICON: readonly string[] = [
   'eligible for a credit',
 ];
 
-const SHOUTING = /\b[A-Z]{4,}\b(?:[^A-Za-z]+\b[A-Z]{4,}\b)/;
+/** Two or more whitespace-separated ALL-CAPS words. Identifiers like LEAD-0001 do not match. */
+const SHOUTING = /(?:^|\s)[A-Z]{4,}(?:\s+[A-Z]{4,})+(?=\s|$|[.,;:])/;
 
 export function scanLexicon(text: string, lexicon: readonly string[]): readonly string[] {
   const haystack = text.toLowerCase();
