@@ -709,18 +709,6 @@ export function angiPausedLeadsGround(input: EvaluationInput): AngiGroundDraft {
 // ---------------------------------------------------------------------------
 
 /**
- * "Angi also may offer credits for exceptional circumstances not listed below."
- *
- * Angi's five named reasons are NON-EXHAUSTIVE, so a documented reason outside them (a billing
- * error, say) can never be an automatic refusal — refusing would be Leadproof asserting a rule
- * Angi did not write. It is `UNLISTED_DISCRETIONARY`, which §4a rule 2 turns into UNPROVEN, and it
- * always routes to MANUAL_REVIEW so a human decides.
- *
- * The ground is emitted ONLY when such a reason is documented, and NEVER for one of the five
- * reasons Angi explicitly excludes — those keep their honest `EXPLICITLY_INELIGIBLE` refusal and
- * must not be laundered into discretion.
- */
-/**
  * The reason codes documented for this fee that are genuinely UNLISTED — Angi's five explicitly
  * ineligible reasons are filtered out, so a refused reason can never be laundered into discretion.
  */
@@ -744,21 +732,38 @@ export function angiDocumentedUnlistedReasonCodes(input: EvaluationInput): reado
  *
  * Angi's five named reasons are NON-EXHAUSTIVE, so an unlisted reason can never be an automatic
  * refusal — refusing would be Leadproof asserting a rule Angi did not write. CONTRACT.md §3b
- * fixes this ground at `policy_basis = UNLISTED_DISCRETIONARY`, which §4a rule 2 turns into
- * UNPROVEN and the orchestrator turns into MANUAL_REVIEW. A human decides; the engine does not.
+ * fixes this ground at `policy_basis = UNLISTED_DISCRETIONARY`, which §4a turns into UNPROVEN and
+ * the orchestrator turns into MANUAL_REVIEW. A human decides; the engine does not.
  *
  * The basis is UNCONDITIONAL, and so is emitting the ground: `MarketplaceRuleSet.grounds()` owes
- * exactly one draft per Angi ground_code, and Angi reserves this discretion on every lead, not
- * only on the ones where somebody happened to file a note. What the documented reasons change is
- * how loudly a human should look — expose them via `angiDocumentedUnlistedReasonCodes()` — not
- * whether the ground exists.
- *
- * §4a rule 2 stops before predicates are read, so this ground carries none: a predicate here
- * could only be decoration pretending to drive a result it cannot.
+ * exactly one draft per Angi ground_code. What varies is APPLICABILITY. Angi reserves this
+ * discretion for "exceptional circumstances", and a fee with nothing exceptional documented is
+ * not one — so `UNLISTED_REASON_DOCUMENTED` is the applicability predicate, and §4a (which now
+ * resolves applicability BEFORE the basis) short-circuits the ground to NOT_APPLICABLE. That
+ * keeps it silent on ordinary fees and firing only on a real documented anomaly, which is what
+ * fixture A4 is actually for: a standing reservation shouted on every fee would drown the
+ * findings that are real.
  */
 export function angiUnlistedExceptionGround(input: EvaluationInput): AngiGroundDraft {
   const anchorAt = deliveredAt(input);
-  return draft('ANGI_UNLISTED_EXCEPTION', 'UNLISTED_DISCRETIONARY', [], anchorAt);
+  const documented = angiDocumentedUnlistedReasonCodes(input);
+  const applicable = documented.length > 0;
+  const applicability = predicate(
+    'UNLISTED_REASON_DOCUMENTED',
+    applicable ? 'PASS' : 'NOT_APPLICABLE',
+    'LEAD_DELIVERED_AT',
+    anchorAt,
+    applicable ? 'UNLISTED_REASON_ON_FILE' : 'NO_UNLISTED_REASON_DOCUMENTED',
+    {
+      is_applicability_predicate: true,
+      evidence: applicable
+        ? factsOfType(input, ANGI_FACT_TYPE.UNLISTED_REASON_DOCUMENTED).map((f) =>
+            evidenceFromFact(f, anchorAt),
+          )
+        : [],
+    },
+  );
+  return draft('ANGI_UNLISTED_EXCEPTION', 'UNLISTED_DISCRETIONARY', [applicability], anchorAt);
 }
 
 // ---------------------------------------------------------------------------
