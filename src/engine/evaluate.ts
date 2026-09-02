@@ -290,11 +290,17 @@ function deriveActions(
   const drafts: DraftAction[] = [];
   const automaticLaneGrounds = new Set<GroundCode>();
 
+  // CONTRACT.md §4a — a NOT_APPLICABLE ground produces NO action at all. Not MANUAL_REVIEW, not
+  // COLLECT_EVIDENCE: silence is the correct output for a ground that does not apply to this fee.
+  // Without this, ANGI_UNLISTED_EXCEPTION (policy_basis = UNLISTED_DISCRETIONARY) would still be
+  // caught by needsManualReview() and nag on every Angi fee even once it is inapplicable.
+  const actionable = grounds.filter((g) => g.result !== 'NOT_APPLICABLE');
+
   // --- automatic lane: WAIT_AUTO_REFUND while the window is open, then RECONCILE. ------------
   const creditMatched = hasMatchedAutoRefundCredit(input);
-  for (const g of grounds) {
+  for (const g of actionable) {
     if (g.resolution_path !== 'AUTOMATIC') continue;
-    if (g.result === 'FAILED' || g.result === 'NOT_APPLICABLE') continue;
+    if (g.result === 'FAILED') continue;
     const deadline = automaticWindowDeadline(input, g.ground_code);
     if (deadline !== null && isBeforeOrEqual(clock, deadline)) {
       drafts.push({
@@ -321,7 +327,7 @@ function deriveActions(
   }
 
   // --- trust & safety: a report is the only honest move; Leadproof never asserts the refund. --
-  for (const g of grounds) {
+  for (const g of actionable) {
     if (g.ground_code !== 'TT_TOS_VIOLATION') continue;
     if (g.result !== 'SUPPORTED' && g.result !== 'CONFLICT') continue;
     drafts.push({
@@ -343,7 +349,7 @@ function deriveActions(
   }
 
   // --- manual review: conflict, unlisted discretionary, stale or unsupported policy. ---------
-  for (const g of grounds) {
+  for (const g of actionable) {
     if (!needsManualReview(g)) continue;
     drafts.push({
       action_code: 'MANUAL_REVIEW',
@@ -354,7 +360,7 @@ function deriveActions(
   }
 
   // --- collect evidence: name the predicates that are actually blocking. ---------------------
-  for (const g of grounds) {
+  for (const g of actionable) {
     if (g.result !== 'UNPROVEN') continue;
     if (needsManualReview(g)) continue; // already surfaced as MANUAL_REVIEW; policy, not evidence
     if (automaticLaneGrounds.has(g.ground_code)) continue; // waiting out the window IS the action
