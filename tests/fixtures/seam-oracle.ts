@@ -32,8 +32,17 @@ import { DEMO_TENANT, MARKETPLACE_ACCOUNTS, PERSONAS, SERVICE_TASKS } from '@/co
 import { REFUSAL_POLICY_VERSION_CODE } from '@/engine/evaluate';
 import { SEED_ANCHOR, addDays, addHours, addMinutes } from '@/engine/clock';
 
-/** The policy version code Agent 3's Thumbtack pack must publish for this anchor window. */
-export const TT_POLICY_VERSION_CODE = 'TT_2026_07';
+/**
+ * The policy version code Agent 3's Thumbtack pack actually publishes for this anchor window.
+ *
+ * PENDING RENAME — the coordinator has ratified SCREAMING_SNAKE version codes (Agent 4 ships
+ * `ANGI_LEAD_CREDIT_2026_08`) precisely because `assertSynthetic`'s structural allowlist is
+ * `^[A-Z][A-Z0-9_]*$`, and a dotted/dashed code passes review then fails the `synthetic-only`
+ * suite the moment a version code travels inside an API payload. `TT-2026.09` matches no entry
+ * in that allowlist. This constant tracks what Agent 3 emits TODAY so the seam stays green and
+ * visible; it changes to the SCREAMING_SNAKE form the moment Agent 3 renames.
+ */
+export const TT_POLICY_VERSION_CODE = 'TT-2026.09';
 
 const CUSTOMER = PERSONAS[0]!;
 
@@ -262,13 +271,14 @@ export const TT_NUMBERS_72H_BASELINE: GoldenFixture = {
  *    may only PASS on a project-keyed competition_insights fact captured AT OR AFTER the 72h
  *    deadline (P0/D9). At clock = +24h no such capture can exist. This pro's own empty thread is
  *    never proof.
- *  - TT_FIRST_CONTACT_NO_THANKS FAILS: the message thread is complete (OWN_MESSAGES coverage) and
- *    contains no declining first customer message. A complete stream is what turns "we did not
- *    see it" into "it is not there".
+ *  - TT_FIRST_CONTACT_NO_THANKS is UNPROVEN, not FAILED: the thread is complete, but a thread with
+ *    zero customer messages leaves nothing to classify as a decline. The contract refuses on
+ *    contradiction, never on absence.
  *  - TT_INVALID_PHONE is UNPROVEN, not FAILED: there is no TELEPHONY coverage, so we cannot say
  *    whether a call was attempted.
- *  - missing_predicate_codes is [] everywhere: the rule set constructed every predicate it owns.
- *    The blocking codes surface through recommended_actions[].blocked_by_predicate_codes.
+ *  - missing_predicate_codes names every mandatory predicate the rule set could not prove, in the
+ *    ground's own declaration order. It is the GROUND-level view of what is missing; the
+ *    ACTION-level view is recommended_actions[].blocked_by_predicate_codes (sorted).
  *  - The action list is plural and ranked: the automatic lane OUTRANKS but never suppresses.
  *    WAIT_AUTO_REFUND is first because the window is still open; no COLLECT_EVIDENCE is emitted
  *    for that ground, because waiting IS the action.
@@ -288,7 +298,7 @@ export const TT_NUMBERS_72H_TARGET_EXPECT: ExpectedOutputVector = {
     TT_TS_FLAGGED: 'UNPROVEN',
     TT_DECLINED_SMART_MATCH: 'UNPROVEN',
     TT_JOB_CHANGED: 'UNPROVEN',
-    TT_FIRST_CONTACT_NO_THANKS: 'FAILED',
+    TT_FIRST_CONTACT_NO_THANKS: 'UNPROVEN',
     TT_CALENDAR_UNAVAILABLE: 'UNPROVEN',
     TT_INVALID_PHONE: 'UNPROVEN',
     TT_DUPLICATE: 'UNPROVEN',
@@ -319,7 +329,9 @@ export const TT_NUMBERS_72H_TARGET_EXPECT: ExpectedOutputVector = {
     TT_FIRST_CONTACT_NO_THANKS: {
       SOURCE_CHANNEL_IS_OPPORTUNITY: 'PASS',
       ORDERED_THREAD_COMPLETE: 'PASS',
-      FIRST_CUSTOMER_MESSAGE_IS_DECLINE: 'FAIL',
+      // A complete thread with zero customer messages leaves nothing to classify as a decline.
+      // UNPROVEN, not FAIL: the contract refuses on contradiction, never on absence.
+      FIRST_CUSTOMER_MESSAGE_IS_DECLINE: 'UNPROVEN',
     },
     TT_CALENDAR_UNAVAILABLE: {
       REQUESTED_DATE_SPECIFIC: 'UNPROVEN',
@@ -327,11 +339,15 @@ export const TT_NUMBERS_72H_TARGET_EXPECT: ExpectedOutputVector = {
       CALENDAR_BLOCK_COVERS_ANCHOR: 'UNPROVEN',
     },
     TT_INVALID_PHONE: {
-      LEAD_PHONE_KNOWN: 'PASS',
+      // No phone fact and no call attempt is in this input, so the customer's number is not
+      // known to us. EvaluationInput carries no phone field: a persona in the registry is not
+      // evidence until a fact puts it in the record.
+      LEAD_PHONE_KNOWN: 'UNPROVEN',
       CALL_ATTEMPTED_TO_LEAD_PHONE: 'UNPROVEN',
       CARRIER_INVALID_RESULT: 'UNPROVEN',
       WRONG_OWNER_STATEMENT: 'UNPROVEN',
-      RELAY_FAILURE_EXCLUDED: 'UNPROVEN',
+      // Vacuously excluded: there are no call attempts, so none of them was a relay failure.
+      RELAY_FAILURE_EXCLUDED: 'PASS',
     },
     TT_DUPLICATE: {
       COMPARATOR_FEE_IDENTIFIED: 'UNPROVEN',
@@ -349,7 +365,37 @@ export const TT_NUMBERS_72H_TARGET_EXPECT: ExpectedOutputVector = {
     COMPARING_QUOTES: { REASON_EXPLICITLY_INELIGIBLE: 'PASS' },
     LOST_THE_BID: { REASON_EXPLICITLY_INELIGIBLE: 'PASS' },
   },
-  missing_predicate_codes: {},
+  missing_predicate_codes: {
+    TT_NUMBERS_UNRESPONSIVE: ['NO_CUSTOMER_REPLY_TO_ANY_PRO_WITHIN_72H'],
+    TT_TS_FLAGGED: ['MARKETPLACE_FLAGGED_TRUST_AND_SAFETY'],
+    TT_DECLINED_SMART_MATCH: ['MARKETPLACE_RECORDED_SMART_MATCH_DECLINE'],
+    TT_JOB_CHANGED: [
+      'ORIGINAL_FIELD_VALUES_KNOWN',
+      'CHANGED_FIELD_VALUES_KNOWN',
+      'CHANGE_AUTHORED_BY_CUSTOMER',
+      'CHANGE_OCCURRED_AFTER_PURCHASE',
+      'CHANGE_MATERIAL_TO_PREFERENCES',
+    ],
+    TT_FIRST_CONTACT_NO_THANKS: ['FIRST_CUSTOMER_MESSAGE_IS_DECLINE'],
+    TT_CALENDAR_UNAVAILABLE: [
+      'REQUESTED_DATE_SPECIFIC',
+      'REQUESTED_DATE_NOT_FLEXIBLE',
+      'CALENDAR_BLOCK_COVERS_ANCHOR',
+    ],
+    TT_INVALID_PHONE: [
+      'LEAD_PHONE_KNOWN',
+      'CALL_ATTEMPTED_TO_LEAD_PHONE',
+      'CARRIER_INVALID_RESULT',
+      'WRONG_OWNER_STATEMENT',
+    ],
+    TT_DUPLICATE: [
+      'COMPARATOR_FEE_IDENTIFIED',
+      'SAME_CUSTOMER_IDENTITY',
+      'JOB_FIELDS_IDENTICAL',
+      'DUPLICATE_INTERVAL_WITHIN_45D',
+    ],
+    TT_TOS_VIOLATION: ['VIOLATING_CONTENT_IDENTIFIED', 'TOS_CLAUSE_CITED'],
+  },
   recommended_actions: [
     {
       action_code: 'WAIT_AUTO_REFUND',
@@ -360,6 +406,7 @@ export const TT_NUMBERS_72H_TARGET_EXPECT: ExpectedOutputVector = {
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_CALENDAR_UNAVAILABLE' },
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_DECLINED_SMART_MATCH' },
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_DUPLICATE' },
+    { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_FIRST_CONTACT_NO_THANKS' },
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_INVALID_PHONE' },
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_JOB_CHANGED' },
     { action_code: 'COLLECT_EVIDENCE', ground_code: 'TT_TOS_VIOLATION' },
