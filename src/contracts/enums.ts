@@ -341,6 +341,10 @@ export const PREDICATE_CODE = [
   'REQUESTED_DATE_SPECIFIC',
   'REQUESTED_DATE_NOT_FLEXIBLE',
   'CALENDAR_BLOCK_COVERS_ANCHOR',
+  // angi unlisted exception (CONTRACT.md §3b) — the APPLICABILITY predicate for that ground.
+  // NOT_APPLICABLE when no anomaly is documented (the ordinary case, so the ground stays silent),
+  // PASS when one is, which is the only time ANGI_UNLISTED_EXCEPTION should reach a queue.
+  'UNLISTED_REASON_DOCUMENTED',
   // t&s
   'VIOLATING_CONTENT_IDENTIFIED',
   'TOS_CLAUSE_CITED',
