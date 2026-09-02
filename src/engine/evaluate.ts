@@ -99,6 +99,15 @@ export function hasRuleSet(marketplace: Marketplace): boolean {
   return defaultRegistry[marketplace] !== undefined;
 }
 
+/**
+ * The rule set actually registered for a marketplace, or undefined when none has landed yet.
+ * Used by the `ruleset-coverage` suite to hold Agents 3 and 4 to the grounds() obligation the
+ * moment they register — it fails closed, not open.
+ */
+export function getRegisteredRuleSet(marketplace: Marketplace): MarketplaceRuleSet | undefined {
+  return defaultRegistry[marketplace];
+}
+
 export function registeredMarketplaces(): readonly Marketplace[] {
   return (Object.keys(defaultRegistry) as Marketplace[]).filter((m) => hasRuleSet(m)).sort();
 }
