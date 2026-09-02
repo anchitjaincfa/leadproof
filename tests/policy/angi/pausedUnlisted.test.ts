@@ -14,6 +14,8 @@ import {
   angiUnlistedExceptionGround,
   evaluateAngiGrounds,
 } from '@/policy/angi';
+import { createEvaluator } from '@/engine/evaluate';
+import { ANGI_RULE_SET } from '@/policy/angi';
 import { DELIVERED_AT, FEE_AT, fact, input, lead, predicateOf, setting } from './support';
 
 const PAUSE_START = '2026-08-01T09:00:00.000Z';
@@ -110,11 +112,23 @@ describe('A4 — an unlisted reason is discretionary, never an automatic refusal
     expect(angiDocumentedUnlistedReasonCodes(withReason)).toEqual(['BILLING_ERROR_DOCUMENTED']);
   });
 
-  it('is emitted on every fee — Angi reserves the discretion whether or not a note was filed', () => {
+  it('is emitted on every fee, but NOT_APPLICABLE unless something is actually documented', () => {
     const ground = angiUnlistedExceptionGround(input());
     expect(ground.policy_basis).toBe('UNLISTED_DISCRETIONARY');
-    expect(ground.predicates).toHaveLength(0);
     expect(angiDocumentedUnlistedReasonCodes(input())).toHaveLength(0);
+    const applicability = predicateOf(ground, 'UNLISTED_REASON_DOCUMENTED');
+    expect(applicability.is_applicability_predicate).toBe(true);
+    expect(applicability.result).toBe('NOT_APPLICABLE');
+    expect(applicability.explanation_code).toBe('NO_UNLISTED_REASON_DOCUMENTED');
+  });
+
+  it('flips the applicability predicate to PASS once a reason is on file', () => {
+    const applicability = predicateOf(
+      angiUnlistedExceptionGround(input({ facts: [billingErrorFact] })),
+      'UNLISTED_REASON_DOCUMENTED',
+    );
+    expect(applicability.result).toBe('PASS');
+    expect(applicability.evidence).toHaveLength(1);
   });
 
   it.each([
@@ -168,5 +182,36 @@ describe('ground drafts', () => {
     for (const g of grounds) {
       expect(['SUPPORTED', 'FAILED', 'UNPROVEN', 'CONFLICT', 'NOT_APPLICABLE']).toContain(g.result);
     }
+  });
+});
+
+describe('the unlisted exception is SILENT on an ordinary fee', () => {
+  const evaluate = createEvaluator({ ANGI: ANGI_RULE_SET });
+
+  it('produces NO recommended action when nothing is documented', () => {
+    const run = evaluate(input(), CLOCK);
+    const ground = run.grounds.find((g) => g.ground_code === 'ANGI_UNLISTED_EXCEPTION');
+    expect(ground).toBeDefined();
+    if (ground === undefined) return;
+    expect(ground.policy_basis).toBe('UNLISTED_DISCRETIONARY');
+    expect(ground.result).toBe('NOT_APPLICABLE');
+    // Angi's standing discretion is not a finding. An engine that shouted MANUAL_REVIEW on every
+    // fee would drown the findings that are real.
+    expect(
+      run.recommended_actions.filter((a) => a.ground_code === 'ANGI_UNLISTED_EXCEPTION'),
+    ).toHaveLength(0);
+  });
+
+  it('A4 — a documented billing error still fires MANUAL_REVIEW', () => {
+    const run = evaluate(input({ facts: [billingErrorFact] }), CLOCK);
+    const ground = run.grounds.find((g) => g.ground_code === 'ANGI_UNLISTED_EXCEPTION');
+    expect(ground).toBeDefined();
+    if (ground === undefined) return;
+    expect(ground.result).toBe('UNPROVEN');
+    const actions = run.recommended_actions.filter(
+      (a) => a.ground_code === 'ANGI_UNLISTED_EXCEPTION',
+    );
+    expect(actions).toHaveLength(1);
+    expect(actions[0].action_code).toBe('MANUAL_REVIEW');
   });
 });
