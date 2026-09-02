@@ -8,6 +8,10 @@
 
 import { describe, expect, it } from 'vitest';
 
+// Side-effect import: this is what populates the registry. Without it the suite would silently
+// grade EMPTY_RULESET forever and the oracle would never bind to Agents 3 and 4.
+import '@/policy';
+
 import type {
   EvaluationInput,
   FilingWindowAssessment,
@@ -404,6 +408,89 @@ describe('seam oracle — the orchestrator, exercised through a stub rule set', 
     for (let i = 0; i < run.recommended_actions.length; i += 1) contiguous.push(i + 1);
     expect(run.recommended_actions.map((a) => a.priority)).toEqual(contiguous);
     expect(contiguous.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a NOT_APPLICABLE ground is SILENT — the regression that guards queue noise', () => {
+  function inapplicable(
+    ground_code: GroundEvaluationDraft['ground_code'],
+    overrides: Partial<GroundEvaluationDraft> = {},
+  ): GroundEvaluationDraft {
+    const base = stubDraft(ground_code, 'REFUND_REQUEST', 'PASS');
+    return {
+      ...base,
+      predicates: [
+        {
+          ...stubPredicate('NOT_APPLICABLE'),
+          predicate_code: 'UNLISTED_REASON_DOCUMENTED',
+          is_applicability_predicate: true,
+        },
+      ],
+      ...overrides,
+    };
+  }
+
+  it('rolls up to NOT_APPLICABLE', () => {
+    const run = createEvaluator({ THUMBTACK: stubRuleSet([inapplicable('TT_DUPLICATE')]) })(
+      TT_NUMBERS_72H_INPUT,
+      SEAM_CLOCK_AT,
+    );
+    expect(run.grounds.find((g) => g.ground_code === 'TT_DUPLICATE')?.result).toBe('NOT_APPLICABLE');
+  });
+
+  it('produces NO recommended action at all — not MANUAL_REVIEW, not COLLECT_EVIDENCE', () => {
+    // Every shape that would otherwise nag: discretionary, conflicted, unsupported, stale.
+    const cases: readonly Partial<GroundEvaluationDraft>[] = [
+      {},
+      { policy_basis: 'UNLISTED_DISCRETIONARY' },
+      { policy_basis: 'POLICY_CONFLICT', policy_state: 'CONFLICT' },
+      { policy_state: 'UNSUPPORTED' },
+      { policy_state: 'STALE' },
+    ];
+    for (const overrides of cases) {
+      const run = createEvaluator({
+        THUMBTACK: stubRuleSet([inapplicable('TT_DUPLICATE', overrides)]),
+      })(TT_NUMBERS_72H_INPUT, SEAM_CLOCK_AT);
+      expect(run.grounds.find((g) => g.ground_code === 'TT_DUPLICATE')?.result).toBe(
+        'NOT_APPLICABLE',
+      );
+      expect(run.recommended_actions.filter((a) => a.ground_code === 'TT_DUPLICATE')).toEqual([]);
+    }
+  });
+
+  it('applicability now outranks UNLISTED_DISCRETIONARY (§4a rule 2 before rule 3)', () => {
+    // This is the ANGI_UNLISTED_EXCEPTION noise fix: an inapplicable discretionary ground is
+    // silent, where it used to return UNPROVEN and fire MANUAL_REVIEW on every single fee.
+    const run = createEvaluator({
+      THUMBTACK: stubRuleSet([
+        inapplicable('TT_DUPLICATE', { policy_basis: 'UNLISTED_DISCRETIONARY' }),
+      ]),
+    })(TT_NUMBERS_72H_INPUT, SEAM_CLOCK_AT);
+    expect(run.recommended_actions).toEqual([]);
+  });
+
+  it('but an APPLICABLE discretionary ground still reaches MANUAL_REVIEW', () => {
+    const applicable: GroundEvaluationDraft = {
+      ...stubDraft('TT_DUPLICATE', 'REFUND_REQUEST', 'PASS'),
+      policy_basis: 'UNLISTED_DISCRETIONARY',
+      predicates: [
+        {
+          ...stubPredicate('PASS'),
+          predicate_code: 'UNLISTED_REASON_DOCUMENTED',
+          is_applicability_predicate: true,
+        },
+      ],
+    };
+    const run = createEvaluator({ THUMBTACK: stubRuleSet([applicable]) })(
+      TT_NUMBERS_72H_INPUT,
+      SEAM_CLOCK_AT,
+    );
+    expect(run.grounds.find((g) => g.ground_code === 'TT_DUPLICATE')?.result).toBe('UNPROVEN');
+    expect(
+      run.recommended_actions.some(
+        (a) => a.action_code === 'MANUAL_REVIEW' && a.ground_code === 'TT_DUPLICATE',
+      ),
+    ).toBe(true);
   });
 });
 
