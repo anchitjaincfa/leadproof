@@ -82,16 +82,35 @@ export function rollupGroundResult(input: RollupInput): GroundResult {
 }
 
 /**
- * §4a rule 5:
- *   any member PASS      -> PASS
- *   else all members FAIL-> FAIL
- *   else any CONFLICT    -> CONFLICT
- *   else                 -> UNPROVEN
+ * §4a rule 5 — disjunction resolution.
+ *
+ * NOT_APPLICABLE members are SET ASIDE FIRST. An inapplicable disjunct must never satisfy the
+ * group on its own: in `CARRIER_INVALID_RESULT or WRONG_OWNER_STATEMENT`, letting one
+ * NOT_APPLICABLE member carry the group would push an unprovable claim to SUPPORTED with no
+ * evidence behind it — exactly the failure class this contract exists to prevent. The rule
+ * "NOT_APPLICABLE counts as PASS for roll-up" governs MANDATORY SINGLES only (rule 6), never
+ * disjunction members.
+ *
+ *   all members NOT_APPLICABLE   -> NOT_APPLICABLE  (genuinely inapplicable; counts as PASS at
+ *                                                    rule 6, because there is nothing to prove)
+ *   else, over the APPLICABLE members ONLY:
+ *     any member PASS            -> PASS
+ *     else all members FAIL      -> FAIL
+ *     else any member CONFLICT   -> CONFLICT
+ *     else                       -> UNPROVEN
  */
 export function resolveDisjunction(members: readonly PredicateEvaluation[]): PredicateResult {
   if (members.length === 0) return 'UNPROVEN';
-  const results = members.map((m) => m.result);
-  if (results.some((r) => r === 'PASS' || r === 'NOT_APPLICABLE')) return 'PASS';
+
+  // Step 1 — partition. Inapplicable members are evidence about nothing.
+  const applicable = members.filter((m) => m.result !== 'NOT_APPLICABLE');
+
+  // Step 2 — the whole disjunction is inapplicable to this fee.
+  if (applicable.length === 0) return 'NOT_APPLICABLE';
+
+  // Step 3 — the applicable members alone decide the group.
+  const results = applicable.map((m) => m.result);
+  if (results.some((r) => r === 'PASS')) return 'PASS';
   if (results.every((r) => r === 'FAIL')) return 'FAIL';
   if (results.some((r) => r === 'CONFLICT')) return 'CONFLICT';
   return 'UNPROVEN';
