@@ -127,7 +127,7 @@ describe('rule 1 — EXPLICITLY_INELIGIBLE always FAILS, predicates are informat
     expect(rollup('EXPLICITLY_INELIGIBLE', 'CONFLICT', ALL_PASS)).toBe('FAILED');
   });
 
-  it('outranks rule 4 — a NOT_APPLICABLE applicability predicate does not soften it', () => {
+  it('outranks rule 2 — a NOT_APPLICABLE applicability predicate does not soften it', () => {
     const predicates = [pred('LEAD_HAS_TT_NUMBER', 'NOT_APPLICABLE', { is_applicability_predicate: true })];
     expect(rollup('EXPLICITLY_INELIGIBLE', 'CURRENT', predicates)).toBe('FAILED');
   });
@@ -137,7 +137,7 @@ describe('rule 1 — EXPLICITLY_INELIGIBLE always FAILS, predicates are informat
   });
 });
 
-describe('rule 2 — UNLISTED_DISCRETIONARY is never an automatic refusal', () => {
+describe('rule 3 — UNLISTED_DISCRETIONARY is never an automatic refusal', () => {
   it('is UNPROVEN even when every predicate passes', () => {
     expect(rollup('UNLISTED_DISCRETIONARY', 'CURRENT', ALL_PASS)).toBe('UNPROVEN');
   });
@@ -146,12 +146,28 @@ describe('rule 2 — UNLISTED_DISCRETIONARY is never an automatic refusal', () =
     expect(rollup('UNLISTED_DISCRETIONARY', 'CURRENT', [pred('LEAD_PHONE_KNOWN', 'FAIL')])).toBe('UNPROVEN');
   });
 
-  it('outranks rule 3 in the literal ordering of the table', () => {
+  it('outranks a policy CONFLICT in the literal ordering of the table', () => {
     expect(rollup('UNLISTED_DISCRETIONARY', 'CONFLICT', ALL_PASS)).toBe('UNPROVEN');
+  });
+
+  it('but is OUTRANKED by applicability — an inapplicable ground is not "discretionary"', () => {
+    // The ANGI_UNLISTED_EXCEPTION noise fix. Before the reorder this returned UNPROVEN and fired
+    // MANUAL_REVIEW on every Angi fee, forever.
+    const predicates = [
+      pred('UNLISTED_REASON_DOCUMENTED', 'NOT_APPLICABLE', { is_applicability_predicate: true }),
+    ];
+    expect(rollup('UNLISTED_DISCRETIONARY', 'CURRENT', predicates)).toBe('NOT_APPLICABLE');
+  });
+
+  it('and applies normally once the unlisted reason IS documented', () => {
+    const predicates = [
+      pred('UNLISTED_REASON_DOCUMENTED', 'PASS', { is_applicability_predicate: true }),
+    ];
+    expect(rollup('UNLISTED_DISCRETIONARY', 'CURRENT', predicates)).toBe('UNPROVEN');
   });
 });
 
-describe('rule 3 — policy_state CONFLICT stops with CONFLICT', () => {
+describe('rule 4 — policy_state CONFLICT stops with CONFLICT', () => {
   it('CONFLICTs even when every predicate passes', () => {
     expect(rollup('NAMED_GROUND', 'CONFLICT', ALL_PASS)).toBe('CONFLICT');
   });
@@ -165,7 +181,7 @@ describe('rule 3 — policy_state CONFLICT stops with CONFLICT', () => {
   });
 });
 
-describe('rule 3a — policy_state UNSUPPORTED stops with UNPROVEN', () => {
+describe('rule 5 — policy_state UNSUPPORTED stops with UNPROVEN', () => {
   it('is UNPROVEN when no policy version covers the primary anchor', () => {
     expect(rollup('NAMED_GROUND', 'UNSUPPORTED', ALL_PASS)).toBe('UNPROVEN');
   });
@@ -175,7 +191,7 @@ describe('rule 3a — policy_state UNSUPPORTED stops with UNPROVEN', () => {
   });
 });
 
-describe('rule 3b — STALE evaluates normally; it is blocked at staging, not at roll-up', () => {
+describe('rule 6 — STALE evaluates normally; it is blocked at staging, not at roll-up', () => {
   it('a STALE ground with all predicates passing is still SUPPORTED', () => {
     expect(rollup('NAMED_GROUND', 'STALE', ALL_PASS)).toBe('SUPPORTED');
   });
@@ -200,7 +216,7 @@ describe('rule 3b — STALE evaluates normally; it is blocked at staging, not at
   });
 });
 
-describe('rule 4 — the applicability predicate short-circuits the whole ground', () => {
+describe('rule 2 — the applicability predicate short-circuits the whole ground, FIRST', () => {
   it('NOT_APPLICABLE on the applicability predicate makes the ground NOT_APPLICABLE', () => {
     const predicates = [
       pred('LEAD_HAS_TT_NUMBER', 'NOT_APPLICABLE', { is_applicability_predicate: true }),
@@ -217,6 +233,15 @@ describe('rule 4 — the applicability predicate short-circuits the whole ground
     expect(rollup('NAMED_GROUND', 'CURRENT', predicates)).toBe('NOT_APPLICABLE');
   });
 
+  it('outranks every policy-state rule: NOT_APPLICABLE beats CONFLICT, UNSUPPORTED and STALE', () => {
+    for (const state of ['CONFLICT', 'UNSUPPORTED', 'STALE'] as const) {
+      const predicates = [
+        pred('UNLISTED_REASON_DOCUMENTED', 'NOT_APPLICABLE', { is_applicability_predicate: true }),
+      ];
+      expect(rollup('NAMED_GROUND', state, predicates)).toBe('NOT_APPLICABLE');
+    }
+  });
+
   it('a PASSING applicability predicate lets the rest of the table run', () => {
     const predicates = [
       pred('LEAD_HAS_TT_NUMBER', 'PASS', { is_applicability_predicate: true }),
@@ -225,7 +250,7 @@ describe('rule 4 — the applicability predicate short-circuits the whole ground
     expect(rollup('NAMED_GROUND', 'CURRENT', predicates)).toBe('FAILED');
   });
 
-  it('an UNPROVEN applicability predicate does NOT short-circuit — it flows into rule 6', () => {
+  it('an UNPROVEN applicability predicate does NOT short-circuit — it flows into rule 7', () => {
     const predicates = [
       pred('LEAD_HAS_TT_NUMBER', 'UNPROVEN', { is_applicability_predicate: true }),
       pred('PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS', 'PASS'),
@@ -233,7 +258,7 @@ describe('rule 4 — the applicability predicate short-circuits the whole ground
     expect(rollup('NAMED_GROUND', 'CURRENT', predicates)).toBe('UNPROVEN');
   });
 
-  it('NOT_APPLICABLE on a NON-applicability predicate counts as PASS, not as a short-circuit', () => {
+  it('NOT_APPLICABLE on a NON-applicability MANDATORY SINGLE counts as PASS, not a short-circuit', () => {
     const predicates = [
       pred('LEAD_PHONE_KNOWN', 'NOT_APPLICABLE'),
       pred('CALL_ATTEMPTED_TO_LEAD_PHONE', 'PASS'),
@@ -250,7 +275,7 @@ describe('rule 4 — the applicability predicate short-circuits the whole ground
   });
 });
 
-describe('rule 5 — disjunction resolution ("one of")', () => {
+describe('rule 7 — disjunction resolution ("one of")', () => {
   it('any member PASS resolves the group to PASS', () => {
     const members = [pred('CARRIER_INVALID_RESULT', 'FAIL'), pred('WRONG_OWNER_STATEMENT', 'PASS')];
     expect(resolveDisjunction(members)).toBe('PASS');
@@ -381,7 +406,7 @@ describe('rule 5 — disjunction resolution ("one of")', () => {
   });
 });
 
-describe('rule 6 — precedence is exactly FAILED > CONFLICT > UNPROVEN > SUPPORTED', () => {
+describe('rule 7 precedence is exactly FAILED > CONFLICT > UNPROVEN > SUPPORTED', () => {
   it('FAIL beats CONFLICT and UNPROVEN', () => {
     const predicates = [
       pred('LEAD_PHONE_KNOWN', 'UNPROVEN'),
