@@ -98,7 +98,9 @@ describe('A2 — a message is not a call', () => {
     expect(angiCallWithin24hGate(withCoverage).result).toBe('FAIL');
   });
 
-  it('will not attribute an ANY_PRO call to this pro', () => {
+  it('will not attribute an ANY_PRO call to this pro, however prompt it was', () => {
+    // Angi's requirement is that YOU attempted to call. Another pro on the same project
+    // dialling within the hour says nothing about whether this pro did.
     const gate = angiCallWithin24hGate(
       input({
         contact_events: [
@@ -108,6 +110,62 @@ describe('A2 — a message is not a call', () => {
     );
     expect(gate.result).toBe('UNPROVEN');
     expect(gate.reason_code).toBe('CALL_NOT_ATTRIBUTABLE_TO_THIS_PRO');
+  });
+
+  it('lets this pro’s own LATE call decide, even beside a prompt ANY_PRO call', () => {
+    const gate = angiCallWithin24hGate(
+      input({
+        contact_events: [
+          call({ pro_scope: 'ANY_PRO', occurred_at: shift(DELIVERED_AT, 1 * MS_HOUR) }),
+          call({
+            contact_event_id: 'evt-0002',
+            pro_scope: 'THIS_PRO',
+            occurred_at: shift(DELIVERED_AT, 25 * MS_HOUR),
+          }),
+        ],
+      }),
+    );
+    expect(gate.result).toBe('FAIL');
+    expect(gate.reason_code).toBe('FIRST_PRO_CALL_AFTER_24H_DEADLINE');
+  });
+});
+
+describe('ANGI_CALL_WITHIN_24H anchors to LEAD_DELIVERED_AT and to nothing else', () => {
+  // Angi says "within 24 hours of being sent the lead". Not of accepting it, not of being
+  // billed for it. Both of the other instants are pushed far away here so an implementation
+  // that quietly anchored on either would have to disagree with these assertions.
+  const ACCEPTED_AT = shift(DELIVERED_AT, 30 * MS_HOUR);
+  const LATE_FEE_AT = shift(DELIVERED_AT, 40 * MS_HOUR);
+
+  function withFarAnchors(events: ReturnType<typeof call>[]) {
+    return input({
+      lead: lead({ lead_accepted_at: ACCEPTED_AT }),
+      fee: { ...input().fee, fee_incurred_at: LATE_FEE_AT },
+      contact_events: events,
+    });
+  }
+
+  it('FAILS a +25h call that would sit comfortably inside 24h of acceptance AND of the charge', () => {
+    const callAt = shift(DELIVERED_AT, 25 * MS_HOUR);
+    expect(callAt < shift(ACCEPTED_AT, 24 * MS_HOUR)).toBe(true);
+    expect(callAt < shift(LATE_FEE_AT, 24 * MS_HOUR)).toBe(true);
+
+    const gate = angiCallWithin24hGate(withFarAnchors([call({ occurred_at: callAt })]));
+    expect(gate.result).toBe('FAIL');
+    expect(gate.anchor_kind).toBe('LEAD_DELIVERED_AT');
+    expect(gate.anchor_at).toBe(DELIVERED_AT);
+    expect(gate.anchor_at).not.toBe(ACCEPTED_AT);
+    expect(gate.anchor_at).not.toBe(LATE_FEE_AT);
+  });
+
+  it('is completely invariant under lead_accepted_at and fee_incurred_at', () => {
+    const events = [call({ occurred_at: shift(DELIVERED_AT, 23 * MS_HOUR) })];
+    const base = angiCallWithin24hGate(input({ contact_events: events }));
+    const moved = angiCallWithin24hGate(withFarAnchors(events));
+    expect(base.result).toBe('PASS');
+    expect(moved.result).toBe(base.result);
+    expect(moved.reason_code).toBe(base.reason_code);
+    expect(moved.anchor_at).toBe(base.anchor_at);
   });
 });
 
