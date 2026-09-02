@@ -1,0 +1,40 @@
+-- =====================================================================================
+-- LEADPROOF 0008 — add predicate_code member UNLISTED_REASON_DOCUMENTED
+-- OWNER: Agent 2 (database / security).
+--
+-- Agent 1 added 'UNLISTED_REASON_DOCUMENTED' to PREDICATE_CODE in src/contracts/enums.ts,
+-- positioned directly after 'CALENDAR_BLOCK_COVERS_ANCHOR'. It gives ANGI_UNLISTED_EXCEPTION
+-- a predicate to fail on, instead of firing MANUAL_REVIEW on every Angi fee.
+--
+-- WHY 0001 IS NOT EDITED.
+-- 0001 is already applied. The invariant that matters is that a fresh install and the live
+-- database end up with an IDENTICAL predicate_code member order — and they do, because a
+-- fresh install runs this migration too:
+--
+--   fresh: 0001 creates 41 members (sortorder 1..41); 0008 inserts the 42nd after
+--          CALENDAR_BLOCK_COVERS_ANCHOR (sortorder 36.5)
+--   live:  0001 created the same 41; 0008 performs the same insert
+--
+--   -> both paths: 42 members, UNLISTED_REASON_DOCUMENTED at position 37, ordered by
+--      enumsortorder. Verified live after applying. enumsortorder is internal and is never
+--      observable through enum_range() or `order by enumsortorder`.
+--
+-- Editing 0001 and guarding this file would reach the same end state while rewriting an
+-- applied migration, so the repo would claim 0001 did something the database never saw it
+-- do. The guard would exist only to survive that rewrite. Fewer moving parts this way, and
+-- the migration history stays an honest record of what actually ran.
+--
+-- IF NOT EXISTS is here for replay safety (re-running the set against a database that
+-- already has the value), not to paper over an edit to 0001.
+--
+-- TRANSACTIONS: ALTER TYPE ... ADD VALUE cannot run inside a transaction block before
+-- PG 12. This is PG 17, and adding a value inside a transaction is fine as long as the new
+-- value is not USED in the same transaction — this migration only adds it. Applied through
+-- the Supabase migration API, which wraps in a transaction, with no error.
+--
+-- No table changes are needed: adding an enum member is backward compatible, and the
+-- predicate_code[] columns (recommended_action.blocked_by_predicate_codes) widen for free.
+-- =====================================================================================
+
+alter type leadproof.predicate_code
+  add value if not exists 'UNLISTED_REASON_DOCUMENTED' after 'CALENDAR_BLOCK_COVERS_ANCHOR';
