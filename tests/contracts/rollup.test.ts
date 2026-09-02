@@ -256,12 +256,66 @@ describe('rule 5 — disjunction resolution ("one of")', () => {
     expect(resolveDisjunction(members)).toBe('PASS');
   });
 
-  it('a NOT_APPLICABLE member also resolves the group to PASS', () => {
+  it('REGRESSION: [NOT_APPLICABLE, UNPROVEN] is UNPROVEN, NOT PASS', () => {
+    // The bug this pins: if an inapplicable disjunct could carry the group, an unprovable claim
+    // would reach SUPPORTED with no evidence behind it. Inapplicable members are set aside;
+    // only the APPLICABLE members decide the group.
     const members = [
       pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE'),
       pred('WRONG_OWNER_STATEMENT', 'UNPROVEN'),
     ];
+    expect(resolveDisjunction(members)).toBe('UNPROVEN');
+  });
+
+  it('a NOT_APPLICABLE member is set aside — a PASSING applicable member still resolves PASS', () => {
+    const members = [
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE'),
+      pred('WRONG_OWNER_STATEMENT', 'PASS'),
+    ];
     expect(resolveDisjunction(members)).toBe('PASS');
+  });
+
+  it('a NOT_APPLICABLE member is set aside — "all members FAIL" means all APPLICABLE members', () => {
+    const members = [
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE'),
+      pred('WRONG_OWNER_STATEMENT', 'FAIL'),
+    ];
+    expect(resolveDisjunction(members)).toBe('FAIL');
+  });
+
+  it('a NOT_APPLICABLE member is set aside — a CONFLICTing applicable member resolves CONFLICT', () => {
+    const members = [
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE'),
+      pred('WRONG_OWNER_STATEMENT', 'CONFLICT'),
+    ];
+    expect(resolveDisjunction(members)).toBe('CONFLICT');
+  });
+
+  it('a group where EVERY member is NOT_APPLICABLE resolves NOT_APPLICABLE', () => {
+    const members = [
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE'),
+      pred('WRONG_OWNER_STATEMENT', 'NOT_APPLICABLE'),
+    ];
+    expect(resolveDisjunction(members)).toBe('NOT_APPLICABLE');
+  });
+
+  it('through the full table: a wholly inapplicable group counts as PASS at rule 6', () => {
+    const predicates = [
+      pred('LEAD_PHONE_KNOWN', 'PASS'),
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE', { disjunction_group: 'invalidity' }),
+      pred('WRONG_OWNER_STATEMENT', 'NOT_APPLICABLE', { disjunction_group: 'invalidity' }),
+    ];
+    expect(rollup('NAMED_GROUND', 'CURRENT', predicates)).toBe('SUPPORTED');
+  });
+
+  it('through the full table: [NOT_APPLICABLE, UNPROVEN] leaves the GROUND UNPROVEN', () => {
+    const predicates = [
+      pred('LEAD_PHONE_KNOWN', 'PASS'),
+      pred('CALL_ATTEMPTED_TO_LEAD_PHONE', 'PASS'),
+      pred('CARRIER_INVALID_RESULT', 'NOT_APPLICABLE', { disjunction_group: 'invalidity' }),
+      pred('WRONG_OWNER_STATEMENT', 'UNPROVEN', { disjunction_group: 'invalidity' }),
+    ];
+    expect(rollup('NAMED_GROUND', 'CURRENT', predicates)).toBe('UNPROVEN');
   });
 
   it('all members FAIL resolves the group to FAIL', () => {
