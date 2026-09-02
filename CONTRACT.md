@@ -172,7 +172,7 @@ Each pack is data in `src/policy/{angi,thumbtack}/`, carrying `version_code`, `e
 | `ANGI_SERVICE_MISMATCH` | `LEAD_SERVICE_IDS_KNOWN` · `TAXONOMY_VERSION_KNOWN` · `ENABLED_SERVICES_COVER_ANCHOR` · `LEAD_SERVICE_NOT_IN_ENABLED_SET` |
 | `ANGI_DUPLICATE` | `COMPARATOR_FEE_IDENTIFIED` · `SAME_CUSTOMER_IDENTITY` · `SAME_LEAD_OR_HOMEOWNER` · `DUPLICATE_INTERVAL_WITHIN_45D` |
 | `ANGI_PAUSED_LEADS` | `PAUSE_INTERVAL_KNOWN` · `LEAD_DELIVERED_DURING_PAUSE` (**anchor is `LEAD_DELIVERED_AT`, not `FEE_INCURRED_AT`**) · `LEAD_AUTOMATICALLY_DELIVERED` (a manually accepted opportunity during a pause does **not** qualify) |
-| `ANGI_UNLISTED_EXCEPTION` | `policy_basis = UNLISTED_DISCRETIONARY`; always yields `MANUAL_REVIEW`. Angi's five reasons are **non-exhaustive**, so an unlisted reason is never an automatic refusal. |
+| `ANGI_UNLISTED_EXCEPTION` | `policy_basis = UNLISTED_DISCRETIONARY`; always yields `MANUAL_REVIEW`. Angi's five reasons are **non-exhaustive**, so an unlisted reason is never an automatic refusal. **Zero mandatory predicates** — §4a rule 2 short-circuits before predicates are consulted, so predicates here would be decorative and would invite invented evidence semantics. Any predicate a rule module does emit on this ground is informational and `mandatory: false`. |
 
 ### 3c. THUMBTACK — prerequisites
 | gate_code | Test |
@@ -219,6 +219,11 @@ staff describe out-of-preference leads as baseline-refundable. An initially out-
 with no later change ⇒ `policy_state = CONFLICT`, `policy_basis = POLICY_CONFLICT`,
 `recommended_action = MANUAL_REVIEW`. Never a confident refusal.
 
+Like `ANGI_UNLISTED_EXCEPTION`, this ground carries **zero mandatory predicates**: §4a rule 3
+short-circuits on `policy_state = CONFLICT` before predicates are consulted. It exists purely to
+route to `MANUAL_REVIEW` and make the reasoning visible. Any predicate a rule module does emit on
+it is informational and `mandatory: false`.
+
 ---
 
 ## 4. EVALUATION MODEL
@@ -255,18 +260,25 @@ and zero or more **disjunction groups** (`one of`).
                                                     MANUAL_REVIEW. Staleness is scoped to this
                                                     ground only; other grounds stage normally.
 4. If applicability_predicate == NOT_APPLICABLE  -> ground_result = NOT_APPLICABLE (stop)
-5. Otherwise resolve each disjunction group:
-        any member PASS                -> group PASS
-        else all members FAIL          -> group FAIL
-        else any member CONFLICT       -> group CONFLICT
-        else                           -> group UNPROVEN
+5. Otherwise resolve each disjunction group. NOT_APPLICABLE members are SET ASIDE FIRST — an
+   inapplicable disjunct must never satisfy the group on its own:
+        all members NOT_APPLICABLE     -> group NOT_APPLICABLE (counts as PASS at rule 6)
+        else, over the APPLICABLE members ONLY:
+          any member PASS              -> group PASS
+          else all members FAIL        -> group FAIL
+          else any member CONFLICT     -> group CONFLICT
+          else                         -> group UNPROVEN
 6. Over all mandatory predicates and resolved groups, first match wins:
         any FAIL      -> FAILED
         any CONFLICT  -> CONFLICT
         any UNPROVEN  -> UNPROVEN
         all PASS      -> SUPPORTED
 ```
-`NOT_APPLICABLE` on a **non**-applicability predicate is treated as `PASS` for roll-up.
+`NOT_APPLICABLE` on a **non**-applicability **mandatory single** predicate is treated as `PASS`
+for roll-up. It does **not** carry that meaning inside a disjunction group — there, an
+inapplicable member is set aside rather than counted as a pass (rule 5). A group resolves to
+`NOT_APPLICABLE` only when *every* member is inapplicable, and that resolved group then counts
+as `PASS` at rule 6.
 Precedence is exactly `FAILED > CONFLICT > UNPROVEN > SUPPORTED`.
 
 **Prerequisite gates do NOT alter `ground_result`.** Grounds are evaluated independently so no
