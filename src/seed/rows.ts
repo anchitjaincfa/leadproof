@@ -137,6 +137,15 @@ function sourceLocator(slug: string, kind: string, row: number): string {
 
 export type SeedRow = Record<string, unknown>;
 
+/**
+ * Every fee carries a COMPLETE funding set. CONTRACT.md §5 invariant 4 is an equality checked at
+ * commit, so there are no unfunded and no partially funded fees in the seed. Persisters must write
+ * a fee's `funding` array as ONE batch call (`record_fee_funding_set`), never one slot at a time:
+ * over PostgREST each RPC is its own transaction and a per-slot write would fail the equality
+ * mid-way. Nothing here seeds a recovery split — the depletion order
+ * CARD -> BALANCE -> PREPAID_PACKAGE -> PROMOTIONAL -> COURTESY is computed by the recovery RPC
+ * itself, which rejects a caller-supplied split.
+ */
 function buildChargeRows(account: SeedAccount, specs: readonly SeedCaseSpec[]): SeedRow[] {
   return specs.map((spec) => {
     const persona = personaFor(spec);
