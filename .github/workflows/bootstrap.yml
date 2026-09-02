@@ -38,7 +38,7 @@ jobs:
             p.private=true;
             p.scripts={
               ...p.scripts,
-              typecheck:'tsc --noEmit',
+              typecheck:'next typegen && tsc --noEmit',
               test:'vitest run',
               'test:watch':'vitest',
               build:'npm run typecheck && npm run test && next build'
@@ -62,6 +62,7 @@ jobs:
         run: |
           set -euxo pipefail
           cd "$GITHUB_WORKSPACE"
+          npx next typegen
           npx tsc --noEmit
           npx next build
       - name: Push scaffold branch
