@@ -14,6 +14,9 @@
 
 import { describe, expect, it } from 'vitest';
 
+// Side-effect import: populates the registry so the grounds() obligation is really enforced.
+import '@/policy';
+
 import {
   GROUND_CODE,
   GROUND_MARKETPLACE,
