@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [typecheck, test, lint]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.14.0'
+          cache: npm
+      - run: npm ci
+      - name: ${{ matrix.job }}
+        run: |
+          set -euxo pipefail
+          case "${{ matrix.job }}" in
+            typecheck) npx next typegen && npx tsc --noEmit ;;
+            test)      npx vitest run ;;
+            lint)      npx eslint . ;;
+          esac
