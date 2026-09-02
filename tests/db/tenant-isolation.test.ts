@@ -16,9 +16,9 @@ import { describe, expect, it } from 'vitest';
 
 import { activeTenantIds, authorizeTenant, type Membership } from '@/server/db/authorize';
 
-const ACME = '11111111-1111-1111-1111-111111111111';
-const BRAVO = '22222222-2222-2222-2222-222222222222';
-const CHARLIE = '33333333-3333-3333-3333-333333333333';
+const ACME = 'a1b2c3d4-0000-4000-8000-00000000ace1';
+const BRAVO = 'b2c3d4e5-0000-4000-8000-0000000b4a02';
+const CHARLIE = 'c3d4e5f6-0000-4000-8000-00000000c4a3';
 
 const OPERATOR = 'aaaaaaaa-0000-0000-0000-00000000000a';
 const OWNER = 'bbbbbbbb-0000-0000-0000-00000000000b';
@@ -69,6 +69,8 @@ const CASES: readonly Case[] = [
   { name: 'regex wildcard', userId: OPERATOR, requestedTenantId: '.*', expected: 'TENANT_FORBIDDEN' },
   { name: 'trailing whitespace on a real id', userId: OPERATOR, requestedTenantId: `${ACME} `, expected: 'TENANT_FORBIDDEN' },
   { name: 'leading whitespace on a real id', userId: OPERATOR, requestedTenantId: ` ${ACME}`, expected: 'TENANT_FORBIDDEN' },
+  // Postgres uuid comparison is by value, but these ids never round-trip through a uuid
+  // cast before the membership lookup, so case must be compared exactly.
   { name: 'uppercased real id', userId: OPERATOR, requestedTenantId: ACME.toUpperCase(), expected: 'TENANT_FORBIDDEN' },
   { name: 'real id with braces', userId: OPERATOR, requestedTenantId: `{${ACME}}`, expected: 'TENANT_FORBIDDEN' },
   { name: 'unhyphenated real id', userId: OPERATOR, requestedTenantId: ACME.replace(/-/g, ''), expected: 'TENANT_FORBIDDEN' },
