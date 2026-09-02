@@ -356,3 +356,70 @@ export interface Interpreted<T> {
   readonly captured_at: Instant;
   readonly content_sha256: string;
 }
+
+// ---------------------------------------------------------------------------
+// MARKETPLACE RULE SET — the Agent 3 / Agent 4 plug-in seam
+//
+// FROZEN by Agent 1. Agents 3 (Thumbtack) and 4 (Angi) implement this interface VERBATIM and
+// register it; they never edit src/engine/evaluate.ts. If your reading of CONTRACT.md requires a
+// different shape here, raise it with Agent 1 — do not widen it locally.
+// ---------------------------------------------------------------------------
+
+/**
+ * A ground evaluation BEFORE roll-up. `result` is deliberately absent: ONLY
+ * `rollupGroundResult()` in src/contracts/rollup.ts may compute a GroundResult (CONTRACT.md §4a).
+ * A rule module that computes its own `result` is the exact seam bug this contract exists to
+ * prevent, so the type makes it unrepresentable.
+ */
+export type GroundEvaluationDraft = Omit<GroundEvaluation, 'result'>;
+
+/** The filing-window verdict for the fee under evaluation (CONTRACT.md §2 boundary table). */
+export interface FilingWindowAssessment {
+  readonly state: FilingWindowState;
+  /** The instant the window closes, in the marketplace's own boundary semantics. */
+  readonly deadline_at: Instant | null;
+  /** Whole elapsed days past `deadline_at`; null while the window is OPEN or unknowable. */
+  readonly days_late: number | null;
+}
+
+/**
+ * Everything a marketplace contributes to an evaluation. Pure: no DB, no I/O, no Date.now().
+ * `clock` is the injected instant — every rule's `now`.
+ *
+ * CONTRACT for implementers:
+ *  - `prerequisites()` returns one entry per gate in CONTRACT.md §3a/§3c for this marketplace,
+ *    each tagged with the `applies_to_path` it gates. A gate never alters a ground_result; it
+ *    acts only through submission_ready and recommended_actions (CONTRACT.md §4a).
+ *  - `grounds()` returns EXACTLY ONE draft for EVERY ground_code whose GROUND_MARKETPLACE is this
+ *    marketplace. Grounds are evaluated independently so no information is lost; a ground with no
+ *    supporting evidence is UNPROVEN, never omitted. The five refusal grounds are appended by the
+ *    orchestrator — do NOT emit them here.
+ *  - `filingWindow()` applies the marketplace's own boundary: Angi is strict `<`, Thumbtack is `<=`.
+ */
+export interface MarketplaceRuleSet {
+  readonly marketplace: Marketplace;
+  prerequisites(input: EvaluationInput, clock: Instant): readonly PrerequisiteEvaluation[];
+  grounds(input: EvaluationInput, clock: Instant): readonly GroundEvaluationDraft[];
+  filingWindow(input: EvaluationInput, clock: Instant): FilingWindowAssessment;
+}
+
+/** Registry consumed by the orchestrator. Missing entries fall back to EMPTY_RULESET. */
+export type MarketplaceRuleRegistry = {
+  readonly [M in Marketplace]?: MarketplaceRuleSet;
+};
+
+// ---------------------------------------------------------------------------
+// RECOVERY TOTALS (CONTRACT.md §5 P0-4, §6 fixture vector)
+// ---------------------------------------------------------------------------
+
+/**
+ * Cashability is derived from recovery_funding_allocation, never from a fee-level flag.
+ * `cashable_minor` counts ONLY amounts linked to CARD-funded fee_funding_allocations.
+ * Conservation (§5 invariant 3a): cashable_minor + non_cashable_minor === recovered_minor.
+ */
+export interface RecoveryTotals {
+  readonly recovered_minor: Minor;
+  readonly cashable_minor: Minor;
+  readonly non_cashable_minor: Minor;
+  readonly currency: Currency;
+}
