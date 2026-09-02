@@ -183,8 +183,9 @@ export function groundOf(
   return found;
 }
 
+/** Accepts a GroundEvaluation or a pre-roll-up draft — it only ever reads `predicates`. */
 export function predicateOf(
-  ground: GroundEvaluation,
+  ground: Pick<GroundEvaluation, 'predicates'>,
   code: PredicateCode,
 ): PredicateEvaluation {
   const found = ground.predicates.find((p) => p.predicate_code === code);
