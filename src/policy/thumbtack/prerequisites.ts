@@ -57,6 +57,11 @@ export function evaluateFeeIsCharged(ctx: ThumbtackContext): PrerequisiteEvaluat
   if (fee.amount.amount_minor <= 0) {
     return evaluation(ctx, 'TT_FEE_IS_CHARGED', 'FAIL', TT_EXPLANATION.FEE_AMOUNT_NOT_POSITIVE);
   }
+  // A VOID fee with a positive amount was never actually collected, so there is nothing to
+  // refund. Only a genuinely CHARGED fee passes this gate.
+  if (fee.fee_status !== 'CHARGED') {
+    return evaluation(ctx, 'TT_FEE_IS_CHARGED', 'FAIL', TT_EXPLANATION.FEE_AMOUNT_NOT_POSITIVE);
+  }
   return evaluation(ctx, 'TT_FEE_IS_CHARGED', 'PASS', TT_EXPLANATION.FEE_IS_CHARGED);
 }
 
