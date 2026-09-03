@@ -59,6 +59,9 @@ export const PREDICATE_STREAM: Record<PredicateCode, CoverageStream | null> = {
   REQUESTED_DATE_SPECIFIC: 'LEADS',
   REQUESTED_DATE_NOT_FLEXIBLE: 'LEADS',
   CALENDAR_BLOCK_COVERS_ANCHOR: 'SETTINGS',
+  // Applicability switch, not a stream observation: it asks whether the operator documented
+  // an anomaly at all, never whether a stream was completely observed. Hence null.
+  UNLISTED_REASON_DOCUMENTED: null,
   // t&s
   VIOLATING_CONTENT_IDENTIFIED: 'OWN_MESSAGES',
   TOS_CLAUSE_CITED: null,
