@@ -2,9 +2,14 @@
  * CI suite: `clock-boundaries` (CONTRACT.md §6, §8).
  *
  * Every clock fixture named in CONTRACT.md §6 that concerns business-hour arithmetic:
- *   response at 3:59:59 / 4:00:00 (pass) / 4:00:01 (fail) · overnight lead accruing from 08:00 ·
- *   delivery 19:59:59 vs 20:00:00 · DST spring-forward and fall-back · Saturday delivery (MUST
- *   accrue — all seven days) · account vs project timezone divergence.
+ *   response at 3:59:59 / 4:00:00 (pass) / 4:00:01 (fail) · an overnight anchor accruing from
+ *   08:00 · an anchor at 19:59:59 vs 20:00:00 · DST spring-forward and fall-back · a Saturday
+ *   anchor (MUST accrue — all seven days) · account vs project timezone divergence.
+ *
+ * This module is anchor-agnostic: it adds business hours to whatever instant it is handed. In the
+ * Thumbtack Numbers lane that instant is `customer_request_submitted_at` — the four-business-hour
+ * deadline runs from the CUSTOMER'S REQUEST, not from `lead_delivered_at` (see
+ * `tests/policy/thumbtack/automatic.test.ts`, which pins the anchor itself).
  *
  * No `Date.now()` anywhere: every instant below is a literal.
  */
@@ -59,18 +64,18 @@ describe('addBusinessHours — accrual', () => {
     expect(addBusinessHours('2026-06-01T13:00:00.000Z', 4, NY)).toBe('2026-06-01T17:00:00.000Z');
   });
 
-  it('an overnight lead begins accruing at 08:00 local, not at delivery', () => {
-    // Delivered 23:00 EDT on 2026-05-31. Nothing accrues overnight; the clock starts at 08:00 EDT
+  it('an overnight anchor begins accruing at 08:00 local, not at the anchor', () => {
+    // Anchored 23:00 EDT on 2026-05-31. Nothing accrues overnight; the clock starts at 08:00 EDT
     // on 2026-06-01 (12:00Z) and the deadline is 12:00 EDT (16:00Z).
     expect(addBusinessHours('2026-06-01T03:00:00.000Z', 4, NY)).toBe('2026-06-01T16:00:00.000Z');
   });
 
-  it('a lead delivered before 08:00 local is pulled forward to 08:00, not to the next day', () => {
+  it('an anchor before 08:00 local is pulled forward to 08:00, not to the next day', () => {
     // 06:30 EDT -> starts at 08:00 EDT (12:00Z) -> +4h = 16:00Z.
     expect(addBusinessHours('2026-06-01T10:30:00.000Z', 4, NY)).toBe('2026-06-01T16:00:00.000Z');
   });
 
-  it('distinguishes delivery at 19:59:59 from delivery at 20:00:00', () => {
+  it('distinguishes an anchor at 19:59:59 from an anchor at 20:00:00', () => {
     // 19:59:59 EDT still consumes its last second today, then 3:59:59 tomorrow.
     expect(addBusinessHours('2026-06-01T23:59:59.000Z', 4, NY)).toBe('2026-06-02T15:59:59.000Z');
     // 20:00:00 EDT accrues nothing today; the whole 4h lands tomorrow from 08:00.
@@ -93,18 +98,18 @@ describe('addBusinessHours — accrual', () => {
 });
 
 describe('addBusinessHours — ALL SEVEN DAYS accrue (D4)', () => {
-  it('a Saturday delivery accrues on Saturday', () => {
+  it('a Saturday anchor accrues on Saturday', () => {
     // 2026-06-06 is a Saturday. 09:00 EDT + 4bh = 13:00 EDT the SAME day.
     expect(new Date('2026-06-06T13:00:00.000Z').getUTCDay()).toBe(6);
     expect(addBusinessHours('2026-06-06T13:00:00.000Z', 4, NY)).toBe('2026-06-06T17:00:00.000Z');
   });
 
-  it('a Saturday-evening delivery rolls into SUNDAY, never into Monday', () => {
+  it('a Saturday-evening anchor rolls into SUNDAY, never into Monday', () => {
     // 19:00 EDT Saturday: 1h today, 3h Sunday from 08:00 -> 11:00 EDT Sunday = 15:00Z.
     expect(addBusinessHours('2026-06-06T23:00:00.000Z', 4, NY)).toBe('2026-06-07T15:00:00.000Z');
   });
 
-  it('a Friday-evening delivery does not skip the weekend', () => {
+  it('a Friday-evening anchor does not skip the weekend', () => {
     // 2026-06-05 is a Friday. 19:00 EDT: 1h Friday, 3h SATURDAY -> 11:00 EDT Saturday.
     expect(new Date('2026-06-05T23:00:00.000Z').getUTCDay()).toBe(5);
     expect(addBusinessHours('2026-06-05T23:00:00.000Z', 4, NY)).toBe('2026-06-06T15:00:00.000Z');
@@ -229,24 +234,32 @@ describe('businessHoursBetween', () => {
 });
 
 describe('the four-business-hour boundary at second resolution', () => {
-  // Delivered 2026-06-01 09:00 EDT (13:00Z). Deadline = 13:00 EDT = 17:00Z.
-  const deliveredAt = '2026-06-01T13:00:00.000Z';
-  const deadline = addBusinessHours(deliveredAt, 4, NY);
+  // The Thumbtack Numbers anchor is the CUSTOMER'S REQUEST. Requested 2026-06-01 08:30 EDT
+  // (12:30Z); the deadline is 12:30 EDT = 16:30Z.
+  const requestAt = '2026-06-01T12:30:00.000Z';
+  const deadline = addBusinessHours(requestAt, 4, NY);
 
-  it('lands on 17:00:00Z', () => {
-    expect(deadline).toBe('2026-06-01T17:00:00.000Z');
+  it('lands on 16:30:00Z', () => {
+    expect(deadline).toBe('2026-06-01T16:30:00.000Z');
   });
 
-  it('3:59:59 after delivery is inside', () => {
-    expect(Date.parse('2026-06-01T16:59:59.000Z') <= Date.parse(deadline)).toBe(true);
+  it('3:59:59 after the request is inside', () => {
+    expect(Date.parse('2026-06-01T16:29:59.000Z') <= Date.parse(deadline)).toBe(true);
   });
 
-  it('exactly 4:00:00 after delivery is inside — the boundary is INCLUSIVE', () => {
-    expect(Date.parse('2026-06-01T17:00:00.000Z') <= Date.parse(deadline)).toBe(true);
+  it('exactly 4:00:00 after the request is inside — the boundary is INCLUSIVE', () => {
+    expect(Date.parse('2026-06-01T16:30:00.000Z') <= Date.parse(deadline)).toBe(true);
   });
 
-  it('4:00:01 after delivery is outside', () => {
-    expect(Date.parse('2026-06-01T17:00:01.000Z') <= Date.parse(deadline)).toBe(false);
+  it('4:00:01 after the request is outside', () => {
+    expect(Date.parse('2026-06-01T16:30:01.000Z') <= Date.parse(deadline)).toBe(false);
+  });
+
+  it('a delivery half an hour after the request would give a DIFFERENT deadline', () => {
+    // Kept here as the arithmetic witness for the anchor correction: the two anchors are not
+    // interchangeable, so which one the policy uses is observable, not cosmetic.
+    expect(addBusinessHours('2026-06-01T13:00:00.000Z', 4, NY)).toBe('2026-06-01T17:00:00.000Z');
+    expect(addBusinessHours('2026-06-01T13:00:00.000Z', 4, NY)).not.toBe(deadline);
   });
 });
 
