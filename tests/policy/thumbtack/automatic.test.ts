@@ -21,10 +21,12 @@ import {
   ACCOUNT_TZ,
   CLOCK,
   DEADLINE_4BH,
+  DEADLINE_4BH_IF_DELIVERY_ANCHORED,
   DEADLINE_72H,
   DELIVERED_AT,
   EXTERNAL_PROJECT_ID,
   PROJECT_TZ,
+  REQUEST_AT,
   account,
   competitionInsights,
   contactEvent,
@@ -94,15 +96,36 @@ describe('LEAD_HAS_TT_NUMBER — the APPLICABILITY predicate', () => {
   });
 });
 
-describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0-3)', () => {
-  it('derives the deadline from lead_delivered_at in the ACCOUNT zone', () => {
+describe('the four-business-hour deadline is ONE deadline, REQUEST-anchored (P0-3)', () => {
+  it('derives the deadline from customer_request_submitted_at in the ACCOUNT zone', () => {
     expect(fourBusinessHourDeadline(makeContext())).toBe(DEADLINE_4BH);
-    expect(addBusinessHours(DELIVERED_AT, 4, ACCOUNT_TZ)).toBe(DEADLINE_4BH);
+    expect(addBusinessHours(REQUEST_AT, 4, ACCOUNT_TZ)).toBe(DEADLINE_4BH);
+    // The source reads "within four business hours OF THE REQUEST" — the customer's request
+    // submission, the same anchor the 72h rule runs from. Delivery is 30 minutes later here, so a
+    // delivery-anchored deadline would be visibly different.
+    expect(addBusinessHours(DELIVERED_AT, 4, ACCOUNT_TZ)).toBe(DEADLINE_4BH_IF_DELIVERY_ANCHORED);
+    expect(DEADLINE_4BH).not.toBe(DEADLINE_4BH_IF_DELIVERY_ANCHORED);
+  });
+
+  it('BOTH predicates declare CUSTOMER_REQUEST_SUBMITTED_AT as their anchor kind', () => {
+    const draft = evaluateNumbersUnresponsive(makeContext());
+    expect(predicateOf(draft, 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS').anchor_kind).toBe(
+      'CUSTOMER_REQUEST_SUBMITTED_AT',
+    );
+    expect(predicateOf(draft, 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS').anchor_kind).toBe(
+      'CUSTOMER_REQUEST_SUBMITTED_AT',
+    );
+    // ... and the 72h predicate shares it, which is the whole point: ONE anchor, two clocks.
+    expect(
+      predicateOf(draft, 'NO_CUSTOMER_REPLY_TO_ANY_PRO_WITHIN_72H').anchor_kind,
+    ).toBe('CUSTOMER_REQUEST_SUBMITTED_AT');
+    expect(predicateOf(draft, 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS').anchor_at).toBe(REQUEST_AT);
+    expect(predicateOf(draft, 'NO_CUSTOMER_REPLY_TO_ANY_PRO_WITHIN_72H').anchor_at).toBe(REQUEST_AT);
   });
 
   it('acceptance at 3:59:59 passes', () => {
     const draft = evaluateNumbersUnresponsive(
-      makeContext({ lead: lead({ lead_accepted_at: '2026-06-01T16:59:59.000Z' }) }),
+      makeContext({ lead: lead({ lead_accepted_at: '2026-06-01T16:29:59.000Z' }) }),
     );
     expect(resultOf(draft, 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS')).toBe('PASS');
   });
@@ -116,7 +139,7 @@ describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0
 
   it('acceptance at 4:00:01 fails', () => {
     const draft = evaluateNumbersUnresponsive(
-      makeContext({ lead: lead({ lead_accepted_at: '2026-06-01T17:00:01.000Z' }) }),
+      makeContext({ lead: lead({ lead_accepted_at: '2026-06-01T16:30:01.000Z' }) }),
     );
     expect(resultOf(draft, 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS')).toBe('FAIL');
     expect(roll(draft)).toBe('FAILED');
@@ -130,15 +153,15 @@ describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0
         ),
         'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS',
       );
-    expect(at('2026-06-01T16:59:59.000Z')).toBe('PASS');
-    expect(at('2026-06-01T17:00:00.000Z')).toBe('PASS');
-    expect(at('2026-06-01T17:00:01.000Z')).toBe('FAIL');
+    expect(at('2026-06-01T16:29:59.000Z')).toBe('PASS');
+    expect(at('2026-06-01T16:30:00.000Z')).toBe('PASS');
+    expect(at('2026-06-01T16:30:01.000Z')).toBe('FAIL');
   });
 
   it('a fast response with a LATE acceptance fails on acceptance only', () => {
     const draft = evaluateNumbersUnresponsive(
       makeContext({
-        lead: lead({ lead_accepted_at: '2026-06-01T17:00:01.000Z' }),
+        lead: lead({ lead_accepted_at: '2026-06-01T16:30:01.000Z' }),
         contact_events: [proRepliedFast()],
       }),
     );
@@ -147,10 +170,10 @@ describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0
     expect(roll(draft)).toBe('FAILED');
   });
 
-  it('BOTH halves anchor to delivery — there is NO max(delivered, accepted)', () => {
+  it('BOTH halves anchor to the REQUEST — there is NO max(delivered, accepted)', () => {
     // Accepted a day late. If the deadline were re-anchored to acceptance, a response at
-    // 2026-06-02T14:00Z would be "within 4 business hours of acceptance" and PASS.
-    // It must FAIL, because the only anchor is lead_delivered_at.
+    // 2026-06-02T14:00Z would be "within 4 business hours of acceptance" and PASS. It must FAIL,
+    // because the only anchor is customer_request_submitted_at.
     const draft = evaluateNumbersUnresponsive(
       makeContext({
         lead: lead({ lead_accepted_at: '2026-06-02T13:00:00.000Z' }),
@@ -162,6 +185,20 @@ describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0
     expect(fourBusinessHourDeadline(makeContext())).toBe(DEADLINE_4BH);
     expect(resultOf(draft, 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS')).toBe('FAIL');
     expect(resultOf(draft, 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS')).toBe('FAIL');
+  });
+
+  it('a late acceptance does not move the deadline the response is measured against', () => {
+    // ONE deadline, shared. Sliding lead_accepted_at across a whole day never changes it.
+    for (const lead_accepted_at of [
+      '2026-06-01T13:30:00.000Z',
+      '2026-06-01T16:30:00.000Z',
+      '2026-06-01T23:00:00.000Z',
+      '2026-06-02T13:00:00.000Z',
+    ]) {
+      expect(
+        fourBusinessHourDeadline(makeContext({ lead: lead({ lead_accepted_at }) })),
+      ).toBe(DEADLINE_4BH);
+    }
   });
 
   it('an unknown acceptance time is UNPROVEN, never a pass', () => {
@@ -176,13 +213,99 @@ describe('the four-business-hour deadline is ONE deadline, delivery-anchored (P0
     const draft = evaluateNumbersUnresponsive(makeContext({ contact_events: [] }));
     expect(resultOf(draft, 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS')).toBe('UNPROVEN');
   });
+
+  it('an unknown customer request time leaves the deadline — and both halves — unproven', () => {
+    const noRequest = makeContext({ project: project({ customer_request_submitted_at: null }) });
+    expect(fourBusinessHourDeadline(noRequest)).toBeNull();
+    expect(resultOf(evaluateNumbersUnresponsive(noRequest), 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS')).toBe(
+      'UNPROVEN',
+    );
+    expect(
+      resultOf(evaluateNumbersUnresponsive(noRequest), 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS'),
+    ).toBe('UNPROVEN');
+  });
+});
+
+describe('the four-business-hour deadline tracks the REQUEST and ignores delivery entirely', () => {
+  it('holds the request fixed and drags delivery across three days — the deadline never moves', () => {
+    // 08:30 EDT request -> 12:30 EDT deadline. Delivery is moved from the request instant itself
+    // to nearly four days later; a delivery-anchored (or max(delivered, accepted)) deadline would
+    // give a different answer for every one of these.
+    const requestAt = '2026-06-01T12:30:00.000Z';
+    for (const lead_delivered_at of [
+      '2026-06-01T12:30:00.000Z', // 08:30 EDT — same instant as the request
+      '2026-06-01T13:00:00.000Z', // 09:00 EDT — the baseline fixture
+      '2026-06-01T23:00:00.000Z', // 19:00 EDT — deadline would spill into the next day
+      '2026-06-04T23:30:00.000Z', // 19:30 EDT three days later
+    ]) {
+      expect(
+        fourBusinessHourDeadline(
+          makeContext({
+            project: project({ customer_request_submitted_at: requestAt }),
+            lead: lead({ lead_delivered_at }),
+          }),
+        ),
+      ).toBe('2026-06-01T16:30:00.000Z');
+    }
+  });
+
+  it('moves the deadline by exactly as much as the REQUEST moves, delivery held fixed', () => {
+    const deadlineFor = (customer_request_submitted_at: string): string | null =>
+      fourBusinessHourDeadline(
+        makeContext({
+          project: project({ customer_request_submitted_at }),
+          lead: lead({ lead_delivered_at: '2026-06-01T13:00:00.000Z' }),
+        }),
+      );
+    expect(deadlineFor('2026-06-01T12:30:00.000Z')).toBe('2026-06-01T16:30:00.000Z');
+    expect(deadlineFor('2026-06-01T13:00:00.000Z')).toBe('2026-06-01T17:00:00.000Z');
+    expect(deadlineFor('2026-06-01T12:00:00.000Z')).toBe('2026-06-01T16:00:00.000Z');
+  });
+
+  it('the acceptance verdict follows the REQUEST deadline even when delivery is hours later', () => {
+    // Request 08:30 EDT -> deadline 12:30 EDT (16:30Z). The lead reaches the pro at 11:00 EDT and
+    // is accepted at 16:00 EDT. Delivery-anchored, 16:00 EDT would be inside (19:00Z); anchored to
+    // the request it is three and a half hours late.
+    const ctx = makeContext({
+      project: project({ customer_request_submitted_at: '2026-06-01T12:30:00.000Z' }),
+      lead: lead({
+        lead_delivered_at: '2026-06-01T15:00:00.000Z',
+        lead_accepted_at: '2026-06-01T20:00:00.000Z',
+      }),
+    });
+    expect(fourBusinessHourDeadline(ctx)).toBe('2026-06-01T16:30:00.000Z');
+    expect(addBusinessHours('2026-06-01T15:00:00.000Z', 4, ACCOUNT_TZ)).toBe(
+      '2026-06-01T19:00:00.000Z',
+    );
+    expect(resultOf(evaluateNumbersUnresponsive(ctx), 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS')).toBe(
+      'FAIL',
+    );
+  });
+
+  it('the response SEARCH still starts at delivery — a pro cannot answer a lead it has not got', () => {
+    // A pro message timestamped BEFORE delivery is not a response to this lead, so the predicate
+    // is UNPROVEN rather than a pass, even though the message sits inside the request deadline.
+    const ctx = makeContext({
+      project: project({ customer_request_submitted_at: '2026-06-01T12:30:00.000Z' }),
+      lead: lead({ lead_delivered_at: '2026-06-01T15:00:00.000Z' }),
+      contact_events: [
+        contactEvent({ contact_event_id: 'ce-before-delivery', occurred_at: '2026-06-01T13:20:00.000Z' }),
+      ],
+    });
+    expect(resultOf(evaluateNumbersUnresponsive(ctx), 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS')).toBe(
+      'UNPROVEN',
+    );
+  });
 });
 
 describe('the four-business-hour deadline — calendar behaviour', () => {
-  it('an overnight lead begins accruing at 08:00 local', () => {
-    // Delivered 23:00 EDT on 2026-05-31; the deadline is 12:00 EDT on 2026-06-01 = 16:00Z.
+  it('an overnight request begins accruing at 08:00 local', () => {
+    // Requested 23:00 EDT on 2026-05-31; nothing accrues overnight, so the clock starts at 08:00
+    // EDT on 2026-06-01 and the deadline is 12:00 EDT = 16:00Z. Delivery stays at 09:00 EDT, which
+    // would have given 17:00Z.
     const overnight = {
-      lead: lead({ lead_delivered_at: '2026-06-01T03:00:00.000Z', lead_accepted_at: '2026-06-01T16:00:00.000Z' }),
+      project: project({ customer_request_submitted_at: '2026-06-01T03:00:00.000Z' }),
+      lead: lead({ lead_accepted_at: '2026-06-01T16:00:00.000Z' }),
     };
     expect(fourBusinessHourDeadline(makeContext(overnight))).toBe('2026-06-01T16:00:00.000Z');
     expect(
@@ -190,41 +313,47 @@ describe('the four-business-hour deadline — calendar behaviour', () => {
     ).toBe('PASS');
 
     const oneSecondLate = {
-      lead: lead({ lead_delivered_at: '2026-06-01T03:00:00.000Z', lead_accepted_at: '2026-06-01T16:00:01.000Z' }),
+      project: project({ customer_request_submitted_at: '2026-06-01T03:00:00.000Z' }),
+      lead: lead({ lead_accepted_at: '2026-06-01T16:00:01.000Z' }),
     };
     expect(
       resultOf(evaluateNumbersUnresponsive(makeContext(oneSecondLate)), 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS'),
     ).toBe('FAIL');
   });
 
-  it('a SATURDAY delivery accrues — the calendar is all seven days', () => {
-    // 2026-06-06 is a Saturday: delivered 09:00 EDT, deadline 13:00 EDT the same day.
+  it('a SATURDAY request accrues — the calendar is all seven days', () => {
+    // 2026-06-06 is a Saturday: requested 09:00 EDT, deadline 13:00 EDT the same day.
     const saturday = {
-      lead: lead({ lead_delivered_at: '2026-06-06T13:00:00.000Z', lead_accepted_at: '2026-06-06T17:00:00.000Z' }),
+      project: project({ customer_request_submitted_at: '2026-06-06T13:00:00.000Z' }),
+      lead: lead({
+        lead_delivered_at: '2026-06-06T13:05:00.000Z',
+        lead_accepted_at: '2026-06-06T17:00:00.000Z',
+      }),
     };
+    expect(new Date('2026-06-06T13:00:00.000Z').getUTCDay()).toBe(6);
     expect(fourBusinessHourDeadline(makeContext(saturday))).toBe('2026-06-06T17:00:00.000Z');
     expect(
       resultOf(evaluateNumbersUnresponsive(makeContext(saturday)), 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS'),
     ).toBe('PASS');
   });
 
-  it('delivery at 19:59:59 and at 20:00:00 give different deadlines', () => {
-    const at = (lead_delivered_at: string): string | null =>
-      fourBusinessHourDeadline(makeContext({ lead: lead({ lead_delivered_at }) }));
+  it('a request at 19:59:59 and at 20:00:00 give different deadlines', () => {
+    const at = (customer_request_submitted_at: string): string | null =>
+      fourBusinessHourDeadline(makeContext({ project: project({ customer_request_submitted_at }) }));
     expect(at('2026-06-01T23:59:59.000Z')).toBe('2026-06-02T15:59:59.000Z');
     expect(at('2026-06-02T00:00:00.000Z')).toBe('2026-06-02T16:00:00.000Z');
   });
 
   it('uses the ACCOUNT zone, never the project zone', () => {
-    // Delivered 2026-06-01T14:00Z: 10:00 in New York, 07:00 in Los Angeles.
+    // Requested 2026-06-01T14:00Z: 10:00 in New York, 07:00 in Los Angeles.
     // Accepted 18:30Z is inside the LA deadline (19:00Z) but past the NY one (18:00Z).
-    const delivered = '2026-06-01T14:00:00.000Z';
+    const requested = '2026-06-01T14:00:00.000Z';
     const accepted = '2026-06-01T18:30:00.000Z';
 
     const laAccount = makeContext({
       account: account({ iana_timezone: 'America/Los_Angeles' }),
-      project: project({ project_timezone: ACCOUNT_TZ }),
-      lead: lead({ lead_delivered_at: delivered, lead_accepted_at: accepted }),
+      project: project({ project_timezone: ACCOUNT_TZ, customer_request_submitted_at: requested }),
+      lead: lead({ lead_delivered_at: requested, lead_accepted_at: accepted }),
     });
     expect(fourBusinessHourDeadline(laAccount)).toBe('2026-06-01T19:00:00.000Z');
     expect(
@@ -233,8 +362,8 @@ describe('the four-business-hour deadline — calendar behaviour', () => {
 
     const nyAccount = makeContext({
       account: account({ iana_timezone: ACCOUNT_TZ }),
-      project: project({ project_timezone: PROJECT_TZ }),
-      lead: lead({ lead_delivered_at: delivered, lead_accepted_at: accepted }),
+      project: project({ project_timezone: PROJECT_TZ, customer_request_submitted_at: requested }),
+      lead: lead({ lead_delivered_at: requested, lead_accepted_at: accepted }),
     });
     expect(fourBusinessHourDeadline(nyAccount)).toBe('2026-06-01T18:00:00.000Z');
     expect(
@@ -631,7 +760,7 @@ describe('purity', () => {
 
   it('cites the policy version and the captured source on every ground', () => {
     const draft = evaluateNumbersUnresponsive(makeContext());
-    expect(draft.policy_version_code).toBe('TT-2026.09');
+    expect(draft.policy_version_code).toBe('TT_LEAD_REFUND_2026_09');
     expect(draft.policy_version_id).toBe('pv_thumbtack_2026_09');
   });
 
@@ -646,9 +775,12 @@ describe('purity', () => {
   });
 
   it('exposes the deadline helpers used by the fixtures', () => {
+    // Both Thumbtack Numbers clocks run from the SAME anchor, customer_request_submitted_at.
     expect(fourBusinessHourDeadline(makeContext())).toBe(DEADLINE_4BH);
     expect(replyDeadline(makeContext())).toBe(DEADLINE_72H);
-    expect(ACCEPTED_AT < DEADLINE_4BH).toBe(true);
+    expect(REQUEST_AT < DELIVERED_AT).toBe(true);
     expect(DELIVERED_AT < ACCEPTED_AT).toBe(true);
+    expect(ACCEPTED_AT < DEADLINE_4BH).toBe(true);
+    expect(DEADLINE_4BH < DEADLINE_72H).toBe(true);
   });
 });
