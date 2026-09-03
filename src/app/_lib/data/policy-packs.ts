@@ -51,7 +51,7 @@ export const POLICY_VERSIONS: readonly PolicyVersionRecord[] = [
   },
   {
     policy_version_id: 'pv-angi-2025-11',
-    version_code: 'ANGI_LEAD_CREDIT_2026_08',
+    version_code: 'ANGI_LEAD_CREDIT_2025_11',
     marketplace: 'ANGI',
     status: 'SUPERSEDED',
     effective_from: '2025-11-04T00:00:00.000Z',
