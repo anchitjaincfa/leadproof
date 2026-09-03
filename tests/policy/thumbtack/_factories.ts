@@ -5,6 +5,7 @@
  *
  * THE BASELINE SCENARIO is a clean Thumbtack Numbers auto-refund:
  *   customer request 08:30 EDT · lead delivered 09:00 EDT · accepted 09:30 · pro replied 09:20 ·
+ *   four-business-hour deadline 12:30 EDT (measured from THE REQUEST, not from delivery) ·
  *   nothing shared off-platform · complete OWN_MESSAGES coverage · project-wide competition
  *   insights captured at the 72h deadline reporting zero replying pros.
  * Each test then breaks exactly one thing.
@@ -51,8 +52,17 @@ export const DELIVERED_AT: Instant = '2026-06-01T13:00:00.000Z';
 /** 09:30 EDT. */
 export const ACCEPTED_AT: Instant = '2026-06-01T13:30:00.000Z';
 export const FEE_AT: Instant = '2026-06-01T13:05:00.000Z';
-/** `addBusinessHours(DELIVERED_AT, 4, ACCOUNT_TZ)` — 13:00 EDT. */
-export const DEADLINE_4BH: Instant = '2026-06-01T17:00:00.000Z';
+/**
+ * `addBusinessHours(REQUEST_AT, 4, ACCOUNT_TZ)` — 12:30 EDT.
+ *
+ * THE deadline is anchored to the CUSTOMER'S REQUEST, not to delivery: "you accepted the lead and
+ * sent a response within four business hours OF THE REQUEST". Delivery is 30 minutes later than
+ * the request in this fixture precisely so a delivery-anchored regression is visible — it would
+ * land on 17:00:00Z instead.
+ */
+export const DEADLINE_4BH: Instant = '2026-06-01T16:30:00.000Z';
+/** What the deadline WOULD be if it were (wrongly) anchored to delivery. Never expected to pass. */
+export const DEADLINE_4BH_IF_DELIVERY_ANCHORED: Instant = '2026-06-01T17:00:00.000Z';
 /** `REQUEST_AT + 72h`. */
 export const DEADLINE_72H: Instant = '2026-06-04T12:30:00.000Z';
 export const CLOCK: Instant = '2026-06-05T12:00:00.000Z';
