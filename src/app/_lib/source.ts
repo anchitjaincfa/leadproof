@@ -33,7 +33,7 @@ import { POLICY_VERSIONS } from './data/policy-packs';
 
 const ALL_CASES: readonly CaseRecord[] = [...ANGI_CASES, ...TT_CASES];
 
-/** The injected clock. Never `Date.now()` — the demo must not silently expire. */
+/** The injected clock. Never reads a wall clock — the demo must not silently expire. */
 export function getClock(): Instant {
   return CLOCK;
 }
