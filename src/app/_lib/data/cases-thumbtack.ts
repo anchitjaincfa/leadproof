@@ -673,7 +673,7 @@ const caseT6: CaseRecord = {
       {
         sentence_id: 's6',
         text: 'Thumbtack’s published refund policy lists a significant post-purchase change to the job as a reason it refunds. Thumbtack retains sole discretion over the outcome.',
-        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'TT-2026.07' }],
+        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'TT_LEAD_REFUND_2026_09' }],
       },
     ],
     attachments: [
