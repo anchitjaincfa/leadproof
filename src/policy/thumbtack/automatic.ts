@@ -166,7 +166,10 @@ function proRespondedWithinFourBusinessHours(
     withinDeadline
       ? TT_EXPLANATION.RESPONDED_WITHIN_DEADLINE
       : TT_EXPLANATION.RESPONDED_AFTER_DEADLINE,
-    deliveredAt,
+    // anchor_at must match the declared anchor_kind (CUSTOMER_REQUEST_SUBMITTED_AT). The
+    // evidence helper below still takes deliveredAt - that is the response SEARCH window,
+    // a different parameter with a different meaning.
+    anchorAt,
     [evidenceForContactEvent(response, ctx.input, deliveredAt)],
   );
 }
