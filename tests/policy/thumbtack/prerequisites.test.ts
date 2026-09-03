@@ -64,6 +64,23 @@ describe('TT_FEE_IS_CHARGED — a free lead is a stated denial reason', () => {
     expect(gate.result).toBe('FAIL');
     expect(gate.reason_code).toBe('TT_FEE_AMOUNT_NOT_POSITIVE');
   });
+
+  it('fails on a VOID fee even though the amount is POSITIVE — it was never collected', () => {
+    // The amount alone is not the test. A VOID fee carries a positive amount but no money ever
+    // moved, so there is nothing to refund and the gate must not open.
+    const voided = fee({ fee_status: 'VOID', amount: { amount_minor: 8000, currency: 'USD' } });
+    expect(voided.amount.amount_minor).toBeGreaterThan(0);
+    const gate = evaluateFeeIsCharged(makeContext({ fee: voided }));
+    expect(gate.result).toBe('FAIL');
+  });
+
+  it('passes ONLY on fee_status CHARGED', () => {
+    const resultFor = (fee_status: 'CHARGED' | 'FREE' | 'VOID'): string =>
+      evaluateFeeIsCharged(makeContext({ fee: fee({ fee_status }) })).result;
+    expect(resultFor('CHARGED')).toBe('PASS');
+    expect(resultFor('FREE')).toBe('FAIL');
+    expect(resultFor('VOID')).toBe('FAIL');
+  });
 });
 
 describe('TT_NOT_ALREADY_REFUNDED', () => {
