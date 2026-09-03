@@ -256,7 +256,7 @@ const caseA2: CaseRecord = {
   funding: [
     { fee_funding_allocation_id: 'alloc-a2-card', lead_fee_id: 'fee-a-0002', funding_kind: 'CARD', amount: usd(7500), created_at: '2026-08-27T09:40:24.000Z' },
   ],
-  facts: factsFor(['fact-a2-project-zip', 'fact-a2-zipset', 'fact-a1-standing', 'fact-a1-plan']),
+  facts: factsFor(['fact-a2-project-zip', 'fact-a2-zipset-late', 'fact-a1-standing', 'fact-a1-plan']),
   run: mkRun({
     run_id: 'run-a-0002',
     claim_case_id: 'case-a-0002',
@@ -286,10 +286,10 @@ const caseA2: CaseRecord = {
             evidence: [ev('fact-a2-project-zip', { temporal_fit: 'AT_ANCHOR', completeness: 'COMPLETE_FOR_PREDICATE' })],
           }),
           pred('ZIP_SET_COVERS_ANCHOR', 'UNPROVEN', 'SNAPSHOT_CAPTURED_AFTER_ANCHOR', 'LEAD_DELIVERED_AT', A2_DELIVERED, {
-            evidence: [ev('fact-a2-zipset', { temporal_fit: 'AFTER_ONLY', completeness: 'COMPLETE_FOR_PREDICATE' })],
+            evidence: [ev('fact-a2-zipset-late', { temporal_fit: 'AFTER_ONLY', completeness: 'COMPLETE_FOR_PREDICATE' })],
           }),
           pred('PROJECT_ZIP_NOT_IN_SET', 'UNPROVEN', 'STREAM_INCOMPLETE_FOR_NEGATIVE', 'LEAD_DELIVERED_AT', A2_DELIVERED, {
-            evidence: [ev('fact-a2-zipset', { temporal_fit: 'AFTER_ONLY', completeness: 'PARTIAL', directness: 'DERIVED' })],
+            evidence: [ev('fact-a2-zipset-late', { temporal_fit: 'AFTER_ONLY', completeness: 'PARTIAL', directness: 'DERIVED' })],
           }),
         ],
       }),
