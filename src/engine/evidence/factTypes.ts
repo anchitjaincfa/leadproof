@@ -61,6 +61,7 @@ export const PREDICATE_DIRECT_FACT_TYPES: Record<PredicateCode, readonly string[
   REQUESTED_DATE_SPECIFIC: ['requested_date'],
   REQUESTED_DATE_NOT_FLEXIBLE: ['requested_date'],
   CALENDAR_BLOCK_COVERS_ANCHOR: ['calendar_blocked'],
+  UNLISTED_REASON_DOCUMENTED: ['documented_anomaly', 'marketplace_billing_anomaly'],
   // t&s
   VIOLATING_CONTENT_IDENTIFIED: ['customer_message'],
   TOS_CLAUSE_CITED: ['policy_clause'],
