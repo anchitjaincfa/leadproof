@@ -16,7 +16,7 @@ const TT_NUMBERS_URL = 'https://help.thumbtack.com/article/refund-policy-thumbta
 export const POLICY_VERSIONS: readonly PolicyVersionRecord[] = [
   {
     policy_version_id: 'pv-angi-2026-07',
-    version_code: 'ANGI-2026.07',
+    version_code: 'ANGI_LEAD_CREDIT_2026_08',
     marketplace: 'ANGI',
     status: 'ACTIVE',
     effective_from: '2026-07-12T00:00:00.000Z',
@@ -51,7 +51,7 @@ export const POLICY_VERSIONS: readonly PolicyVersionRecord[] = [
   },
   {
     policy_version_id: 'pv-angi-2025-11',
-    version_code: 'ANGI-2025.11',
+    version_code: 'ANGI_LEAD_CREDIT_2026_08',
     marketplace: 'ANGI',
     status: 'SUPERSEDED',
     effective_from: '2025-11-04T00:00:00.000Z',
@@ -75,7 +75,7 @@ export const POLICY_VERSIONS: readonly PolicyVersionRecord[] = [
   },
   {
     policy_version_id: 'pv-tt-2026-07',
-    version_code: 'TT-2026.07',
+    version_code: 'TT_LEAD_REFUND_2026_09',
     marketplace: 'THUMBTACK',
     status: 'ACTIVE',
     effective_from: '2026-07-12T00:00:00.000Z',
@@ -123,7 +123,7 @@ export const POLICY_VERSIONS: readonly PolicyVersionRecord[] = [
   },
   {
     policy_version_id: 'pv-tt-2025-09',
-    version_code: 'TT-2025.09',
+    version_code: 'TT_LEAD_REFUND_2025_09',
     marketplace: 'THUMBTACK',
     status: 'SUPERSEDED',
     effective_from: '2025-09-08T00:00:00.000Z',
