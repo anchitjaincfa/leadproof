@@ -38,16 +38,22 @@ import {
 } from './facts';
 
 /**
- * THE four-business-hour deadline (CONTRACT.md §2, P0-3 FIX).
+ * THE four-business-hour deadline (CONTRACT.md §2).
  *
- * ONE deadline, anchored to `lead_delivered_at`, in the ACCOUNT's zone. Both the acceptance and
- * the response predicate compare against this same instant. There is no `max(delivered, accepted)`.
+ * ONE deadline, anchored to `customer_request_submitted_at`, in the ACCOUNT's zone. Both the
+ * acceptance and the response predicate compare against this same instant. There is no
+ * `max(delivered, accepted)`.
+ *
+ * The source reads "accepted the lead and sent a response within four business hours OF THE
+ * REQUEST" - the customer's request submission, which is also what the 72-hour rule runs from
+ * ("within 72 hours of submitting their request"). Both Numbers clocks share one anchor.
+ * An earlier revision of CONTRACT.md anchored this to `lead_delivered_at`; that was wrong.
  */
 export function fourBusinessHourDeadline(ctx: ThumbtackContext): Instant | null {
-  const deliveredAt = ctx.input.lead?.lead_delivered_at ?? null;
-  if (deliveredAt === null) return null;
+  const submittedAt = ctx.input.project?.customer_request_submitted_at ?? null;
+  if (submittedAt === null) return null;
   return addBusinessHours(
-    deliveredAt,
+    submittedAt,
     ctx.version.response_business_hours,
     ctx.input.account.iana_timezone,
   );
@@ -115,11 +121,13 @@ function proAcceptedWithinFourBusinessHours(
     'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS',
   );
   const acceptedAt = ctx.input.lead?.lead_accepted_at ?? null;
+  // The anchor is the customer's request submission, so that is what we report.
+  const anchorAt = ctx.input.project?.customer_request_submitted_at ?? null;
   if (deliveredAt === null || deadline === null) {
-    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.MISSING_LEAD, deliveredAt);
+    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.MISSING_LEAD, anchorAt);
   }
   if (acceptedAt === null) {
-    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.ACCEPTANCE_TIME_UNKNOWN, deliveredAt);
+    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.ACCEPTANCE_TIME_UNKNOWN, anchorAt);
   }
   // "at or before the deadline" passes (CONTRACT.md §2 boundary table).
   const withinDeadline = ms(acceptedAt) <= ms(deadline);
@@ -127,7 +135,7 @@ function proAcceptedWithinFourBusinessHours(
     spec,
     withinDeadline ? 'PASS' : 'FAIL',
     withinDeadline ? TT_EXPLANATION.ACCEPTED_WITHIN_DEADLINE : TT_EXPLANATION.ACCEPTED_AFTER_DEADLINE,
-    deliveredAt,
+    anchorAt,
   );
 }
 
@@ -140,13 +148,16 @@ function proRespondedWithinFourBusinessHours(
     groundSpec(ctx.version, 'TT_NUMBERS_UNRESPONSIVE'),
     'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS',
   );
+  const anchorAt = ctx.input.project?.customer_request_submitted_at ?? null;
   if (deliveredAt === null || deadline === null) {
-    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.MISSING_LEAD, deliveredAt);
+    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.MISSING_LEAD, anchorAt);
   }
+  // The response SEARCH still starts at delivery - a pro cannot respond to a lead before
+  // receiving it - but the DEADLINE it is measured against is request-anchored.
   const response = firstProResponseAt(ctx.input, deliveredAt);
   if (response === null) {
     // Absence of a recorded response is absence of proof, not proof of silence.
-    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.NO_PRO_RESPONSE_RECORDED, deliveredAt);
+    return buildPredicate(spec, 'UNPROVEN', TT_EXPLANATION.NO_PRO_RESPONSE_RECORDED, anchorAt);
   }
   const withinDeadline = ms(response.occurred_at) <= ms(deadline);
   return buildPredicate(
