@@ -254,8 +254,11 @@ export const THUMBTACK_POLICY_V2026_09: ThumbtackPolicyVersion = {
         // ("within 72 hours of submitting their request"). Both Thumbtack Numbers clocks therefore
         // share one anchor. CONTRACT.md originally froze these to lead_delivered_at; that was a
         // contract error, corrected after Agent 3 flagged the divergence. Now SOURCED.
-        predicate('PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'SOURCED', NUMBERS),
-        predicate('PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'SOURCED', NUMBERS),
+        // The ANCHOR is sourced; the CALENDAR is not. Computing this deadline still requires the
+        // interpreted business-calendar semantics (all seven days, account timezone, 8am-8pm),
+        // so the predicate as a whole stays INTERPRETED. Only the anchor moved.
+        predicate('PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'INTERPRETED', NUMBERS),
+        predicate('PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'INTERPRETED', NUMBERS),
         // "You didn't share your personal phone number or email." The observation window is not
         // stated by the source; CONTRACT.md §3d fixes it.
         predicate('NO_PERSONAL_CONTACT_SHARED', 'LEAD_DELIVERED_AT', 'INTERPRETED', NUMBERS),
