@@ -38,8 +38,8 @@ export const TENANT_ID = '00000000-0000-4000-8000-000000000001';
 
 export const POLICY_ANGI = { id: 'pv-angi-2026-07', code: 'ANGI_LEAD_CREDIT_2026_08' } as const;
 export const POLICY_ANGI_OLD = { id: 'pv-angi-2025-11', code: 'ANGI-2025.11' } as const;
-export const POLICY_TT = { id: 'pv-tt-2026-07', code: 'TT-2026.07' } as const;
-export const POLICY_TT_OLD = { id: 'pv-tt-2025-09', code: 'TT-2025.09' } as const;
+export const POLICY_TT = { id: 'pv-tt-2026-07', code: 'TT_LEAD_REFUND_2026_09' } as const;
+export const POLICY_TT_OLD = { id: 'pv-tt-2025-09', code: 'TT_LEAD_REFUND_2025_09' } as const;
 
 export function usd(amount_minor: number): Money {
   return { amount_minor, currency: 'USD' };
