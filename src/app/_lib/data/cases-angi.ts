@@ -173,12 +173,12 @@ const caseA1: CaseRecord = {
       {
         sentence_id: 's5',
         text: 'Angi’s published lead-credit policy lists invalid contact information among the reasons it credits.',
-        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'ANGI-2026.07' }],
+        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'ANGI_LEAD_CREDIT_2026_08' }],
       },
       {
         sentence_id: 's6',
         text: 'We are requesting a credit on that ground. Angi retains sole discretion over the outcome.',
-        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'ANGI-2026.07' }],
+        provenance: [{ kind: 'POLICY', predicate_code: null, fact_id: null, policy_version_code: 'ANGI_LEAD_CREDIT_2026_08' }],
       },
     ],
     attachments: [
