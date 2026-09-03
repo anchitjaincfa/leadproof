@@ -658,7 +658,7 @@ describe('lane hygiene', () => {
       evaluateDuplicate(ctx),
     ]) {
       expect(draft.resolution_path).toBe('REFUND_REQUEST');
-      expect(draft.policy_version_code).toBe('TT-2026.09');
+      expect(draft.policy_version_code).toBe('TT_LEAD_REFUND_2026_09');
       expect(Object.prototype.hasOwnProperty.call(draft, 'result')).toBe(false);
     }
   });
