@@ -38,11 +38,11 @@ import { SEED_ANCHOR, addDays, addHours, addMinutes } from '@/engine/clock';
  * PENDING RENAME — the coordinator has ratified SCREAMING_SNAKE version codes (Agent 4 ships
  * `ANGI_LEAD_CREDIT_2026_08`) precisely because `assertSynthetic`'s structural allowlist is
  * `^[A-Z][A-Z0-9_]*$`, and a dotted/dashed code passes review then fails the `synthetic-only`
- * suite the moment a version code travels inside an API payload. `TT-2026.09` matches no entry
+ * suite the moment a version code travels inside an API payload. The pack has since been
  * in that allowlist. This constant tracks what Agent 3 emits TODAY so the seam stays green and
  * visible; it changes to the SCREAMING_SNAKE form the moment Agent 3 renames.
  */
-export const TT_POLICY_VERSION_CODE = 'TT-2026.09';
+export const TT_POLICY_VERSION_CODE = 'TT_LEAD_REFUND_2026_09';
 
 const CUSTOMER = PERSONAS[0]!;
 
