@@ -597,6 +597,7 @@ export const PREDICATE_LABEL: Record<PredicateCode, string> = {
   REQUESTED_DATE_SPECIFIC: 'The customer asked for a specific date',
   REQUESTED_DATE_NOT_FLEXIBLE: 'The customer was not open to other dates',
   CALENDAR_BLOCK_COVERS_ANCHOR: 'A calendar block covering that date was already in place',
+  UNLISTED_REASON_DOCUMENTED: 'An anomaly outside the named reasons was documented',
   VIOLATING_CONTENT_IDENTIFIED: 'The violating content has been identified',
   TOS_CLAUSE_CITED: 'The specific terms-of-service clause is cited',
   MARKETPLACE_FLAGGED_TRUST_AND_SAFETY: 'The marketplace itself flagged this for Trust & Safety',
