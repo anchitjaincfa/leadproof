@@ -180,7 +180,7 @@ const REFUND = 'TT_REFUND_POLICY' as const;
  */
 export const THUMBTACK_POLICY_V2026_09: ThumbtackPolicyVersion = {
   policy_version_id: 'pv_thumbtack_2026_09',
-  version_code: 'TT-2026.09',
+  version_code: 'TT_LEAD_REFUND_2026_09',
   marketplace: 'THUMBTACK',
   status: 'ACTIVE',
   effective_from: '2024-01-01T00:00:00.000Z',
@@ -250,11 +250,12 @@ export const THUMBTACK_POLICY_V2026_09: ThumbtackPolicyVersion = {
           is_applicability_predicate: true,
         }),
         // "You accepted the lead and sent a response within four business hours of the request."
-        // CONTRACT.md P0-3 freezes BOTH halves to lead_delivered_at; the source says "the request",
-        // which would be customer_request_submitted_at. The contract wins and the divergence is
-        // INTERPRETED.
-        predicate('PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS', 'LEAD_DELIVERED_AT', 'INTERPRETED', NUMBERS),
-        predicate('PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS', 'LEAD_DELIVERED_AT', 'INTERPRETED', NUMBERS),
+        // "The request" is the CUSTOMER's request submission - the same anchor the 72h rule uses
+        // ("within 72 hours of submitting their request"). Both Thumbtack Numbers clocks therefore
+        // share one anchor. CONTRACT.md originally froze these to lead_delivered_at; that was a
+        // contract error, corrected after Agent 3 flagged the divergence. Now SOURCED.
+        predicate('PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'SOURCED', NUMBERS),
+        predicate('PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS', 'CUSTOMER_REQUEST_SUBMITTED_AT', 'SOURCED', NUMBERS),
         // "You didn't share your personal phone number or email." The observation window is not
         // stated by the source; CONTRACT.md §3d fixes it.
         predicate('NO_PERSONAL_CONTACT_SHARED', 'LEAD_DELIVERED_AT', 'INTERPRETED', NUMBERS),
