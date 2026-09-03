@@ -39,12 +39,22 @@ const THUMBTACK_GROUNDS: readonly GroundCode[] = (
 describe('the policy pack is versioned data with a source capture (§0.5, §3)', () => {
   it('carries version_code, effective dates, source_url, captured_at and content_sha256', () => {
     const v = THUMBTACK_POLICY_V2026_09;
-    expect(v.version_code).toBe('TT-2026.09');
+    expect(v.version_code).toBe('TT_LEAD_REFUND_2026_09');
     expect(v.effective_from).toBe('2024-01-01T00:00:00.000Z');
     expect(v.effective_to).toBeNull();
     expect(v.source_url).toBe('https://help.thumbtack.com/article/refund-policy');
     expect(v.captured_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(v.content_sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('carries a version_code inside the code domain — no dots, no dashes', () => {
+    // `assertSynthetic`'s structural allowlist and the `leadproof.code` database domain are both
+    // /^[A-Z][A-Z0-9_]{0,79}$/. A version_code like `TT-2026.09` would pass every unit test here
+    // and then fail the synthetic-only suite and persistence.
+    expect(/^[A-Z][A-Z0-9_]{0,79}$/.test(THUMBTACK_POLICY_V2026_09.version_code)).toBe(true);
+    for (const v of THUMBTACK_POLICY_VERSIONS) {
+      expect(/^[A-Z][A-Z0-9_]{0,79}$/.test(v.version_code)).toBe(true);
+    }
   });
 
   it('cites both first-party sources, each with its own sha256', () => {
@@ -83,7 +93,30 @@ describe('the policy pack is versioned data with a source capture (§0.5, §3)',
     const accepted = numbers?.predicates.find(
       (p) => p.predicate_code === 'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS',
     );
+    const responded = numbers?.predicates.find(
+      (p) => p.predicate_code === 'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS',
+    );
+    // The ANCHOR is sourced ("within four business hours of the request"), but computing the
+    // deadline still needs the interpreted calendar, so the predicates stay INTERPRETED.
     expect(accepted?.interpretation).toBe('INTERPRETED');
+    expect(responded?.interpretation).toBe('INTERPRETED');
+  });
+
+  it('anchors BOTH four-business-hour predicates to CUSTOMER_REQUEST_SUBMITTED_AT', () => {
+    // One anchor for both Thumbtack Numbers clocks: "within four business hours of the request"
+    // and "within 72 hours of submitting their request" run from the same instant.
+    const numbers = THUMBTACK_POLICY_V2026_09.grounds.find(
+      (g) => g.ground_code === 'TT_NUMBERS_UNRESPONSIVE',
+    );
+    for (const code of [
+      'PRO_ACCEPTED_WITHIN_4_BUSINESS_HOURS',
+      'PRO_RESPONDED_WITHIN_4_BUSINESS_HOURS',
+      'NO_CUSTOMER_REPLY_TO_ANY_PRO_WITHIN_72H',
+    ] as const) {
+      expect(numbers?.predicates.find((p) => p.predicate_code === code)?.anchor_kind).toBe(
+        'CUSTOMER_REQUEST_SUBMITTED_AT',
+      );
+    }
   });
 
   it('carries the frozen boundaries from §2', () => {
@@ -231,7 +264,7 @@ describe('end to end through the public evaluator', () => {
 
   it('records the Thumbtack policy version on the run', () => {
     const run = evaluate(makeInput(), CLOCK);
-    expect(run.policy_version_codes).toContain('TT-2026.09');
+    expect(run.policy_version_codes).toContain('TT_LEAD_REFUND_2026_09');
   });
 
   it('is deterministic — the same input and clock hash identically', () => {
